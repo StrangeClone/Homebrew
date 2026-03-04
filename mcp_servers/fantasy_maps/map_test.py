@@ -2,11 +2,10 @@ import numpy as np
 
 from map_generator import WorldManager
 from hydrography import HydrographyManager
-from hydrography_v2 import HydrographyManagerV2
 
 manager = WorldManager()
 manager.generate(23, 25)
-hydro = HydrographyManagerV2(manager)
+hydro = HydrographyManager(manager)
 # manager.save_manager_state('mcp_servers/fantasy_maps/basic')
 
 # manager.load('mcp_servers/fantasy_maps/basic')
