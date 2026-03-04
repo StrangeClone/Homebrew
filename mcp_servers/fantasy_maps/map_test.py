@@ -2,15 +2,16 @@ import numpy as np
 
 from map_generator import WorldManager
 from hydrography import HydrographyManager
+from hydrography_v2 import HydrographyManagerV2
 
 manager = WorldManager()
 manager.generate(23, 25)
-hydro = HydrographyManager(manager)
+hydro = HydrographyManagerV2(manager)
 # manager.save_manager_state('mcp_servers/fantasy_maps/basic')
 
 # manager.load('mcp_servers/fantasy_maps/basic')
 
-height = 900
+height = 400
 width = height * 2
 points, heights = manager.world_map(height, 3)
 
