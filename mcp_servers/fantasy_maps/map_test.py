@@ -4,17 +4,17 @@ from map_generator import WorldManager
 from hydrography import HydrographyManager
 
 manager = WorldManager()
-manager.generate(23, 25)
-hydro = HydrographyManager(manager)
-manager.add_plugin(hydro)
+# manager.generate(23, 25)
+# hydro = HydrographyManager(manager)
+# manager.add_plugin(hydro)
 # manager.save_manager_state('mcp_servers/fantasy_maps/basic')
 
-# manager.load('mcp_servers/fantasy_maps/basic')
+manager.load('mcp_servers/fantasy_maps/basic')
 
 height = 400
 width = height * 2
-#points, heights = manager.world_map(height, 3)
-points, heights, features = manager.height_map(WorldManager.coordinates_to_point(np.array([-3.3 * np.pi / 8, -1.4 * np.pi / 8])), 8000, d=20, lod=2)
+# points, heights = manager.world_map(height, 3)
+points, heights, features = manager.height_map(WorldManager.coordinates_to_point(np.array([2 * np.pi / 8, -5 * np.pi / 8])), 8000, d=20, lod=2)
 hydrography = features['hydrography']
 
 # clip heights to a fixed metre-like scale for colour lookup
@@ -57,7 +57,7 @@ def apply_colour_stops(heights_m, stops):
 img_array = apply_colour_stops(heights_m, STOPS)
 
 # --- Draw rivers ---
-river_graph = hydro.river_graph
+# river_graph = hydro.river_graph
 
 # points has shape (H_px, W_px, 3); we need to map 3D positions to pixel coords.
 # For each river edge, find the pixel closest to each node using dot product.

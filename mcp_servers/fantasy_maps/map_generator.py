@@ -2,6 +2,7 @@ import numpy as np
 import heapq
 import json
 import os
+import importlib
 import geological_features as geo_sim
 import networkx as nx
 
@@ -67,7 +68,8 @@ class WorldManager:
             json_str = json.dumps({
                 'seed' : self.__seed,
                 'hash_table_dim' : self.__hash_table_dimension,
-                'n_of_plates' : self.__n_of_plates
+                'n_of_plates' : self.__n_of_plates,
+                'plugins' : {plugin.name : {'class': plugin.__class__.__name__, 'module': plugin.__class__.__module__} for plugin in self.__plugins}
             })
             f.write(json_str)
         np.savez(dir_name + '/regions.npz', points=self.__sv.points, heights=self.__seeds_heights, assignments=self.__assignments)
@@ -81,14 +83,21 @@ class WorldManager:
             np.savez(f'{geo_dir}/feature_{i}.npz', **arrays)
         with open(geo_dir + '/meta.json', 'w') as f:
             json.dump(jsons, f)
+        
+        plugins_dir = dir_name + '/plugins'
+        os.makedirs(plugins_dir, exist_ok=True)
+        for plugin in self.__plugins:
+            plugin_dir = plugins_dir + '/' + plugin.name
+            os.makedirs(plugin_dir, exist_ok=True)
+            plugin.save(plugin_dir)
 
     def load(self, dir_name : str):
         with open(dir_name + '/meta.json', 'r') as f:
-            data = json.load(f)
+            meta = json.load(f)
 
-        self.__seed = data['seed']
-        self.__hash_table_dimension = data['hash_table_dim']
-        self.__n_of_plates = data['n_of_plates']
+        self.__seed = meta['seed']
+        self.__hash_table_dimension = meta['hash_table_dim']
+        self.__n_of_plates = meta['n_of_plates']
 
         data = np.load(dir_name + '/regions.npz')
         
@@ -111,6 +120,17 @@ class WorldManager:
             self.__geological_features.append(c(**feature))
 
         self.__compute_perlin_noise_stats()
+
+        self.__plugins = []
+        plugins_meta = meta.get('plugins', {})
+        for plugin_name, plugin_info in plugins_meta.items():
+            module = importlib.import_module(plugin_info['module'])
+            cls = getattr(module, plugin_info['class'])
+            plugin = cls.__new__(cls)   # create instance without calling __init__
+            MapPlugin.__init__(plugin, plugin_name)
+            plugin.load(dir_name + '/plugins/' + plugin_name, world=self)
+            self.__plugins.append(plugin)
+
 
     @property
     def n_of_plates(self) -> int:

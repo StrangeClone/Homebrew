@@ -14,15 +14,16 @@ class HydrographyManager(MapPlugin):
         self.world = world
         self.__rng   = np.random.default_rng(world.seed + 42)
         self.__river_graph = nx.DiGraph()
-        self.__lake_array = []
 
         self.__initialize_points()
+        self.__lakes_indices = []
         self.__build(major_rivers_count)
 
         max_iterations = 5
         i = 0
         while len(self.__lakes_indices) > 0 and i < max_iterations:
             self.__lakes_generation()
+            self.__build(int(major_rivers_count / 2), exp=(0.5 ** i+2))
             i += 1
 
     @property
@@ -45,6 +46,8 @@ class HydrographyManager(MapPlugin):
         self.__adjacency_cache = indices[:, 1:]
         self.__distances_cache = distances[:, 1:]
 
+        self.__max_river_id = 0
+
     def __build(self, n_rivers : int, exp : float = 0.5):
         weights = np.pow(np.where(self.__heights_cache > 0, self.__heights_cache, 0), exp)
         weights /= weights.sum()
@@ -53,8 +56,8 @@ class HydrographyManager(MapPlugin):
         rivers_indices = rivers_indices[self.__heights_cache[rivers_indices].argsort()[::-1]]
         previous_indices = np.full(shape=rivers_indices.shape, fill_value=-1)
     
-        river_ids = np.arange(n_rivers)
-        self.__lakes_indices = []
+        river_ids = np.arange(n_rivers) + self.__max_river_id
+        self.__max_river_id += n_rivers
 
         while rivers_indices.shape[0] > 0:
             rivers_indices, previous_indices, river_ids = self.__step(rivers_indices, previous_indices, river_ids)
@@ -86,11 +89,9 @@ class HydrographyManager(MapPlugin):
     
     def __lakes_generation(self):
         nodes_limit = 250
-        next_river_id = self.__river_graph.number_of_nodes()
 
         spillover_indices  = []   # Fibonacci index of each spillover point
         spillover_previous = []   # Fibonacci index of the node just before the spillover
-        spillover_stuck    = []   # Fibonacci index of the original stuck node
 
         for stuck_idx in self.__lakes_indices:
             stuck_key = tuple(self.__points_cache[stuck_idx])
@@ -124,13 +125,15 @@ class HydrographyManager(MapPlugin):
                     spillover_key = tuple(spillover_pos)
                     if spillover_key not in self.__river_graph:
                         self.__river_graph.add_node(spillover_key, pos=spillover_pos,
-                                                    height=spillover_h, river_id=next_river_id)
-                        next_river_id += 1
+                                                    height=spillover_h, river_id=self.__max_river_id)
+                        self.__max_river_id += 1
+                    if stuck_key not in self.__river_graph:
+                        self.__river_graph.add_node(stuck_key, pos=self.__points_cache[stuck_idx],
+                                                    height=self.__heights_cache[stuck_idx])
                     self.__river_graph.add_edge(stuck_key, spillover_key, weight=dist)
 
                     spillover_indices.append(idx)
                     spillover_previous.append(came_from)
-                    spillover_stuck.append(stuck_idx)
                     break
 
                 # Not a spillover — mark as lake and expand frontier
@@ -174,7 +177,8 @@ class HydrographyManager(MapPlugin):
             if key_to not in self.__river_graph:
                 self.__river_graph.add_node(key_to, pos=to_pos[i], height=to_h[i], river_id=river_ids[i])
             else:
-                if self.__river_graph.nodes[key_to]['river_id'] == river_ids[i]:
+                to_node = self.__river_graph.nodes[key_to]
+                if to_node.get('lake') or to_node['river_id'] == river_ids[i]:
                     lakes.append(i)
                 else:
                     confluences.append(i)
@@ -185,6 +189,53 @@ class HydrographyManager(MapPlugin):
         lake_map = np.full(from_h.shape, fill_value=False)
         lake_map[lakes] = True
         return confluence_map, lake_map
+
+    name = 'hydrography'
+
+    def save(self, directory):
+        g = self.__river_graph
+        nodes = list(g.nodes())
+        node_index = {n: i for i, n in enumerate(nodes)}
+
+        positions  = np.array([g.nodes[n]['pos']       for n in nodes], dtype=np.float64)  # (N, 3)
+        heights    = np.array([g.nodes[n]['height']    for n in nodes], dtype=np.float64)  # (N,)
+        river_ids  = np.array([g.nodes[n]['river_id']  for n in nodes], dtype=np.int32)    # (N,)
+        lake_flags = np.array([g.nodes[n].get('lake', False) for n in nodes], dtype=bool)  # (N,)
+
+        edges = np.array([[node_index[u], node_index[v]] for u, v in g.edges()], dtype=np.int32)
+
+        np.savez(directory + '/graph.npz',
+                 positions=positions, heights=heights,
+                 river_ids=river_ids, lake_flags=lake_flags,
+                 edges=edges)
+
+    def load(self, directory, **kwargs):
+        self.world = kwargs['world']
+        self.__rng = np.random.default_rng(self.world.seed + 42)
+        self.__initialize_points()
+        self.__lakes_indices = []
+
+        data = np.load(directory + '/graph.npz')
+        positions  = data['positions']   # (N, 3)
+        heights    = data['heights']     # (N,)
+        river_ids  = data['river_ids']   # (N,)
+        lake_flags = data['lake_flags']  # (N,)
+        edges      = data['edges']       # (E, 2)
+
+        self.__river_graph = nx.DiGraph()
+        keys = []
+        for i in range(len(positions)):
+            key = tuple(positions[i])
+            keys.append(key)
+            attrs = {'pos': positions[i], 'height': float(heights[i]), 'river_id': int(river_ids[i])}
+            if lake_flags[i]:
+                attrs['lake'] = True
+            self.__river_graph.add_node(key, **attrs)
+
+        for u_idx, v_idx in edges:
+            self.__river_graph.add_edge(keys[u_idx], keys[v_idx])
+
+        self.__max_river_id = int(river_ids.max()) + 1 if len(river_ids) > 0 else 0
 
     @staticmethod
     def __fibonacci_sphere(n: int) -> np.ndarray:
@@ -253,7 +304,7 @@ class HydrographyManager(MapPlugin):
         # For each edge in the river graph, find the lowest-cost downhill path
         # between the two projected endpoints.
         RIVER_TOLERANCE = 50.0   # metres — allow slight uphill to handle LOD artifacts
-        UPHILL_PENALTY  = 50.0   # extra cost per metre of uphill gain, strongly discourages climbing
+        UPHILL_PENALTY  = 150.0   # extra cost per metre of uphill gain, strongly discourages climbing
 
         def dijkstra_river(w0, h0, w1, h1):
             """Return list of (w, h) pixels on the constrained shortest path.
@@ -318,7 +369,7 @@ class HydrographyManager(MapPlugin):
                 # partially outside — find boundary crossing
                 if p0 is None:
                     # u is outside, v is inside (projected to p1)
-                    p0, p1 = project_special(v_data['pos'], p1, u_data['pos'])
+                    p1, p0 = project_special(v_data['pos'], p1, u_data['pos'])
                 else:
                     # v is outside, u is inside (projected to p0)
                     p0, p1 = project_special(u_data['pos'], p0, v_data['pos'])
@@ -384,8 +435,6 @@ class HydrographyManager(MapPlugin):
                         if not (0 <= nw < W and 0 <= nh < H):
                             continue
                         if (nw, nh) in visited:
-                            continue
-                        if project(points[nw, nh]) is None:
                             continue
                         if heights_map[nw, nh] <= outlet_h:
                             visited.add((nw, nh))
