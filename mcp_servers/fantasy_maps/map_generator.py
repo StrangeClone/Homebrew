@@ -6,6 +6,7 @@ import geological_features as geo_sim
 import networkx as nx
 
 from geological_features import MountainRange, Subduction, GeologicalFeature
+from map_plugin import MapPlugin
 from scipy.spatial import SphericalVoronoi
 from scipy.interpolate import RegularGridInterpolator
 
@@ -18,6 +19,7 @@ class WorldManager:
         self.__hash_table_dimension = hash_table_dimension
         self.__seed = seed
         self.__n_of_plates = tectonic_plates
+        self.__plugins : list[MapPlugin] = []
 
         self.regions_rng = np.random.default_rng(seed)
 
@@ -46,6 +48,14 @@ class WorldManager:
         self.tectonic_rng = np.random.default_rng(seed + 1)
         self.__geological_features : list[GeologicalFeature] = []
         self.__simulate_tectonics(plates_indices)
+
+        # Compute fixed Perlin noise statistics on a large reference set so that
+        # point_height() always normalises by the same mean and std regardless
+        # of the number or positions of the points it is called with.
+        self.__compute_perlin_noise_stats()
+
+    def add_plugin(self, plugin : MapPlugin):
+        self.__plugins.append(plugin)
 
     def save_manager_state(self, dir_name : str):
         """
@@ -99,6 +109,8 @@ class WorldManager:
             for entry in arrays.items():
                 feature[entry[0]] = entry[1]
             self.__geological_features.append(c(**feature))
+
+        self.__compute_perlin_noise_stats()
 
     @property
     def n_of_plates(self) -> int:
@@ -350,6 +362,16 @@ class WorldManager:
         b_check = (n_ca @ p.T) * np.einsum('tn,tn->t', n_ca, b)[:, None] >= 0
         return np.logical_and(np.logical_and(a_check, b_check), c_check)
     
+    def __compute_perlin_noise_stats(self):
+        """Evaluate Perlin noise on a fixed large reference set and store its
+        mean and std so point_height() can normalise consistently."""
+        ref_rng = np.random.default_rng(self.__seed + 2)
+        ref_points = self.__random_dirs(10_000, ref_rng)   # uniform sphere sample
+        one_time_rng = np.random.default_rng(self.__seed + 2)
+        n_ref = self.__perlin(ref_points * 5, 16, lacunarity=3, rng=one_time_rng)
+        self.__perlin_noise_mean = float(n_ref.mean())
+        self.__perlin_noise_std  = float(n_ref.std())
+
     def point_height(self, p : np.ndarray) -> np.ndarray:
         """
         given a set of points, returns their altitudes according to the plates, the geological features and some noise
@@ -368,15 +390,18 @@ class WorldManager:
         one_time_rng = np.random.default_rng(self.__seed + 2)   # to get same results at every generation
         factor = 250
         n = self.__perlin(p * 5, 16, lacunarity=3, rng=one_time_rng)
-        std = n.std(axis=0)
-        n = (n - n.mean(axis=0)) / np.where(std > 1e-10, std, 1.0)
+        # Normalise using the fixed reference statistics computed during generate()
+        # so the result is independent of the number and position of input points.
+        n = (n - self.__perlin_noise_mean) / self.__perlin_noise_std
         n *= factor
 
         return s + t + n
     
+    RADIUS = 6_750
+    
     def height_map(self, p : np.ndarray, width : float, height : float = None, d : float = None, lod : int = 1) -> np.ndarray:
         """
-        Given a point ```p```, returns a height map of the world in an area of ```width``` by ```height``` (```height value, if left null, will be 
+        Given a point ```p```, returns a height map of the world in an area of ```width``` by ```height``` (```height``` value, if left null, will be 
         the same as width). The points in the map will be spaced by ```d``` (by default it will be ```width/100```).
         
         The ```lod``` (level of detail) argument introduces, optionally, an interpolation: only the heights of ```(width / (d * lod), 
@@ -386,8 +411,7 @@ class WorldManager:
         Returns both the coordinates of the points with shape ```(width / d, height / d, 2)``` and their heights with shape ```(width / d, 
         height / d)``` in a tuple
         """
-        RADIUS = 6_750
-        CIRCUMFERENCE = 2 * RADIUS * np.pi
+        CIRCUMFERENCE = 2 * WorldManager.RADIUS * np.pi
 
         if height is None:
             height = width
@@ -398,18 +422,19 @@ class WorldManager:
         width_axis = np.cross(p, height_axis)
 
         width_angle = (width / CIRCUMFERENCE) * 2 * np.pi
-        width_n_points = width // d
+        width_n_points = int(width // d)
         width_thethas = np.linspace(-width_angle / 2, width_angle / 2, width_n_points)
         cos_t = np.cos(width_thethas)[:, None]
         sin_t = np.sin(width_thethas)[:, None]
         width_points = p * cos_t + np.cross(width_axis, p) * sin_t
 
         height_angle = (height / CIRCUMFERENCE) * 2 * np.pi
-        height_n_points = height // d
+        height_n_points = int(height // d)
         height_thethas = np.linspace(-height_angle / 2, height_angle / 2, height_n_points)
         cos_t = np.cos(height_thethas)[:, None, None]
         sin_t = np.sin(height_thethas)[:, None, None]
         points = width_points[None] * cos_t + np.cross(height_axis, width_points)[None] * sin_t
+        points /= np.linalg.norm(points, axis=-1)[..., None]
 
         sparse_points = points[::lod, ::lod, :]
         sparse_heights = self.point_height(sparse_points.reshape(-1, 3)).reshape(sparse_points.shape[:2])
@@ -422,7 +447,12 @@ class WorldManager:
         full_w = np.linspace(0, sparse_points.shape[1] - 1, points.shape[1])
         grid_h, grid_w = np.meshgrid(full_h, full_w, indexing='ij')
         heights = interp(np.stack([grid_h, grid_w], axis=-1))
-        return points, heights
+
+        plugins_feature = dict()
+        for plugin in self.__plugins:
+            plugins_feature[plugin.name] = plugin.feature_map(points, heights, (width, height))
+
+        return points, heights, plugins_feature
 
     def world_map(self, height: int, lod: int = 1) -> tuple[np.ndarray, np.ndarray]:
         """

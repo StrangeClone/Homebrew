@@ -4,15 +4,17 @@ import heapq
 
 from scipy.spatial import KDTree
 from map_generator import WorldManager
+from map_plugin import MapPlugin
 
-
-class HydrographyManager:
-    
+class HydrographyManager(MapPlugin):
 
     def __init__(self, world: WorldManager, major_rivers_count : int = 100):
-        self.__world = world
+        super().__init__('hydrography')
+
+        self.world = world
         self.__rng   = np.random.default_rng(world.seed + 42)
         self.__river_graph = nx.DiGraph()
+        self.__lake_array = []
 
         self.__initialize_points()
         self.__build(major_rivers_count)
@@ -28,12 +30,15 @@ class HydrographyManager:
         """Directed river graph; nodes carry 'pos' (3-D unit-sphere) and 'height'."""
         return self.__river_graph
     
+    __NUM_FIBONACCI_POINT = 40_000
+    
     def __initialize_points(self):
-        self.__points_cache = HydrographyManager.__fibonacci_sphere(40_000)
+        self.__points_cache = HydrographyManager.__fibonacci_sphere(HydrographyManager.__NUM_FIBONACCI_POINT)
         
-        self.__heights_cache = self.__world.point_height(self.__points_cache)
-        self.__points_cache = self.__points_cache[self.__heights_cache > -100]
-        self.__heights_cache = self.__heights_cache[self.__heights_cache > -100]
+        self.__heights_cache = self.world.point_height(self.__points_cache)
+        mask = self.__heights_cache > -100
+        self.__points_cache = self.__points_cache[mask]
+        self.__heights_cache = self.__heights_cache[mask]
 
         tree = KDTree(self.__points_cache)
         distances, indices = tree.query(self.__points_cache, k=9)
@@ -63,9 +68,12 @@ class HydrographyManager:
         points_to_replace = step_selection == previous_points
         step_selection[points_to_replace] = sorted_neighbours[points_to_replace, 1]
 
-        chosen_rank = np.zeros(current_points.shape[0], dtype=int)
-        chosen_rank[points_to_replace] = 1
-        distances = self.__distances_cache[current_points][np.arange(current_points.shape[0]), heights_order[np.arange(current_points.shape[0]), chosen_rank]]
+        # Look up the distance for the actually chosen neighbour by finding its
+        # slot in the adjacency cache — distances are stored in the same slot order.
+        chosen_neighbour_slots = np.where(
+            self.__adjacency_cache[current_points] == step_selection[:, None]
+        )[1]
+        distances = self.__distances_cache[current_points, chosen_neighbour_slots]
 
         rivers_to_merge, rivers_to_lake = self.__add_river_segments(self.__points_cache[current_points], self.__heights_cache[current_points],
                                                                      self.__points_cache[step_selection], self.__heights_cache[step_selection], 
@@ -190,3 +198,198 @@ class HydrographyManager:
         y = np.sin(lat)
         z = np.cos(lat) * np.cos(lon)
         return np.stack([x, y, z], axis=-1)   # (n, 3)
+    
+    FEATURE_NONE  = 0
+    FEATURE_RIVER = 1
+    FEATURE_LAKE  = 2
+
+    def feature_map(self, points: np.ndarray, heights_map: np.ndarray, dimensions : tuple[int, int]) -> np.ndarray:
+        W, H = points.shape[:2]
+        result = np.zeros((W, H), dtype=np.uint8)
+
+        # Precompute flat points array for projection
+        pts_flat = points.reshape(-1, 3)  # (W*H, 3)
+
+        MIN_ANGLE = 1 / WorldManager.RADIUS
+
+        def project(pos3d: np.ndarray, margin : float = MIN_ANGLE) -> tuple[int, int] | None:
+            """Project a 3D unit-sphere point onto the pixel grid.
+            Returns (w, h) pixel indices or None if the point is outside the map."""
+            dots = pts_flat @ pos3d
+            idx  = int(np.argmax(dots))
+            # Verify the point is actually visible on this map patch
+            x = idx // H
+            y = idx % H
+            if x == W - 1 or x == 0 or y == 0 or y == H - 1:
+                if np.arccos(np.clip(dots[idx], -1, 1)) > margin:
+                    return None
+            return x, y
+        
+        def project_special(pos0 : np.ndarray, p0 : tuple[int, int], pos1 : np.ndarray) -> tuple[tuple[int, int], tuple[int, int]]:
+            """Given pos0 (inside, already projected to p0) and pos1 (outside),
+            binary-search the great-circle arc for the boundary crossing and
+            return (p0, p_boundary)."""
+            lo, hi = pos0, pos1
+            p_boundary = p0
+            for _ in range(16):   # 16 bisection steps give sub-pixel accuracy
+                # Slerp midpoint on the unit sphere
+                mid = lo + hi
+                norm = np.linalg.norm(mid)
+                if norm < 1e-10:
+                    break
+                mid /= norm
+                p_mid = project(mid)
+                if p_mid is None:
+                    # midpoint is outside — boundary is between lo and mid
+                    hi = mid
+                else:
+                    # midpoint is inside — boundary is between mid and hi
+                    lo = mid
+                    p_boundary = p_mid
+            return p0, p_boundary
+            
+
+        # ---- River rendering: constrained Dijkstra on pixel grid ----
+        # For each edge in the river graph, find the lowest-cost downhill path
+        # between the two projected endpoints.
+        RIVER_TOLERANCE = 50.0   # metres — allow slight uphill to handle LOD artifacts
+        UPHILL_PENALTY  = 50.0   # extra cost per metre of uphill gain, strongly discourages climbing
+
+        def dijkstra_river(w0, h0, w1, h1):
+            """Return list of (w, h) pixels on the constrained shortest path.
+            Always runs from the higher pixel to the lower, reversing if needed."""
+            # Ensure we always start from the higher end so the downhill
+            # constraint is meaningful and consistent.
+            flipped = heights_map[w0, h0] < heights_map[w1, h1]
+            if flipped:
+                w0, h0, w1, h1 = w1, h1, w0, h0
+
+            h_ceiling = heights_map[w0, h0] + RIVER_TOLERANCE
+
+            dist   = np.full((W, H), np.inf)
+            prev   = {}   # (w,h) -> (w,h)
+            dist[w0, h0] = 0.0
+            heap   = [(0.0, w0, h0)]
+            target = (w1, h1)
+            while heap:
+                d, w, h = heapq.heappop(heap)
+                if (w, h) == target:
+                    path, cur = [], (w, h)
+                    while cur in prev:
+                        path.append(cur)
+                        cur = prev[cur]
+                    path.append((w0, h0))
+                    if flipped:
+                        path.reverse()
+                    return path
+                if d > dist[w, h]:
+                    continue
+                for dw, dh in [(-1,0),(1,0),(0,-1),(0,1),(-1,-1),(-1,1),(1,-1),(1,1)]:
+                    nw, nh = w + dw, h + dh
+                    if not (0 <= nw < W and 0 <= nh < H):
+                        continue
+                    # Forbid steps that rise above the starting pixel's height
+                    # plus tolerance — prevents the path from climbing over ridges.
+                    if heights_map[nw, nh] > h_ceiling:
+                        continue
+                    height_gain = max(0.0, heights_map[nw, nh] - heights_map[w, h])
+                    step_cost = np.sqrt(dw*dw + dh*dh) + height_gain * UPHILL_PENALTY
+                    nd = d + step_cost
+                    if nd < dist[nw, nh]:
+                        dist[nw, nh] = nd
+                        prev[(nw, nh)] = (w, h)
+                        heapq.heappush(heap, (nd, nw, nh))
+            return []   # no path found
+
+        for u, v in self.__river_graph.edges():
+            u_data = self.__river_graph.nodes[u]
+            v_data = self.__river_graph.nodes[v]
+
+            # Skip lake-interior edges — lakes are handled separately
+            if u_data.get('lake') and v_data.get('lake'):
+                continue
+
+            p0 = project(u_data['pos'])
+            p1 = project(v_data['pos'])
+            if p0 is None and p1 is None:
+                # outside
+                continue
+            elif p0 is None or p1 is None:
+                # partially outside — find boundary crossing
+                if p0 is None:
+                    # u is outside, v is inside (projected to p1)
+                    p0, p1 = project_special(v_data['pos'], p1, u_data['pos'])
+                else:
+                    # v is outside, u is inside (projected to p0)
+                    p0, p1 = project_special(u_data['pos'], p0, v_data['pos'])
+            if p0 == p1:
+                result[p0] = HydrographyManager.FEATURE_RIVER
+                continue
+
+            path = dijkstra_river(p0[0], p0[1], p1[0], p1[1])
+            for pw, ph in path:
+                if result[pw, ph] != HydrographyManager.FEATURE_LAKE:
+                    result[pw, ph] = HydrographyManager.FEATURE_RIVER
+
+        # ---- Lake rendering: BFS flood fill ----
+        # Find all lake nodes in the river graph. For each connected component of
+        # lake nodes, determine the outlet height (first non-lake successor) and
+        # flood all pixels below that threshold starting from the projected seed.
+        lake_nodes = [
+            n for n in self.__river_graph.nodes()
+            if self.__river_graph.nodes[n].get('lake')
+        ]
+
+        AREA_PER_NODE = (4 * np.pi * WorldManager.RADIUS ** 2) / HydrographyManager.__NUM_FIBONACCI_POINT
+        AREA_PER_PIXEL = dimensions[0] * dimensions[1] / (W * H)
+        LAKE_PIXELS_LIMIT = int(AREA_PER_NODE / AREA_PER_PIXEL)
+
+        for lake_node in lake_nodes:
+            seed = project(self.__river_graph.nodes[lake_node]['pos'])
+            if seed is None:
+                continue
+
+            # Find outlet height: project the lowest non-lake successor onto the
+            # pixel grid and read its height from heights_map so the scale matches
+            # the BFS comparison below.
+            outlet_h = None
+            for successor in self.__river_graph.successors(lake_node):
+                if not self.__river_graph.nodes[successor].get('lake'):
+                    s_px = project(self.__river_graph.nodes[successor]['pos'])
+                    if s_px is None:
+                        continue
+                    h = heights_map[s_px[0], s_px[1]]
+                    if outlet_h is None or h < outlet_h:
+                        outlet_h = h
+            if outlet_h is None:
+                continue   # no outlet found, skip
+
+            # The seed pixel's interpolated height may differ from the Fibonacci
+            # node's point_height value due to LOD interpolation error. Clamp
+            # outlet_h upward so it is at least as high as the seed pixel itself,
+            # guaranteeing the seed is always included in the flood fill.
+            seed_h = heights_map[seed[0], seed[1]]
+            outlet_h = max(outlet_h, seed_h)
+
+            # BFS flood fill on pixel grid up to outlet height ceiling
+            visited = set()
+            queue   = [seed]
+            visited.add(seed)
+            while queue and len(visited) < LAKE_PIXELS_LIMIT:
+                next_queue = []
+                for (w, h) in queue:
+                    result[w, h] = HydrographyManager.FEATURE_LAKE
+                    for dw, dh in [(-1,0),(1,0),(0,-1),(0,1)]:
+                        nw, nh = w + dw, h + dh
+                        if not (0 <= nw < W and 0 <= nh < H):
+                            continue
+                        if (nw, nh) in visited:
+                            continue
+                        if project(points[nw, nh]) is None:
+                            continue
+                        if heights_map[nw, nh] <= outlet_h:
+                            visited.add((nw, nh))
+                            next_queue.append((nw, nh))
+                queue = next_queue
+
+        return result
