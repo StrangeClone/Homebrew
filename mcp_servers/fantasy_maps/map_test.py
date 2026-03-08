@@ -1,21 +1,23 @@
 import numpy as np
 
 from map_generator import WorldManager
-from hydrography import HydrographyManager
+from biome_plugin import BiomePlugin
 
 manager = WorldManager()
-# manager.generate(23, 25)
-# hydro = HydrographyManager(manager)
-# manager.add_plugin(hydro)
-# manager.save_manager_state('mcp_servers/fantasy_maps/basic')
 
+manager.load('mcp_servers/fantasy_maps/basic')
+b_plugin = BiomePlugin()
+manager.add_plugin(b_plugin)
+
+manager.save_manager_state('mcp_servers/fantasy_maps/basic')
 manager.load('mcp_servers/fantasy_maps/basic')
 
 height = 400
 width = height * 2
 # points, heights = manager.world_map(height, 3)
-points, heights, features = manager.height_map(WorldManager.coordinates_to_point(np.array([2 * np.pi / 8, -5 * np.pi / 8])), 8000, d=20, lod=2)
+points, heights, features = manager.height_map(WorldManager.coordinates_to_point(np.array([0, -5 * np.pi / 8])), 4000, d=10, lod=2)
 hydrography = features['hydrography']
+biomes = features['biomes']
 
 # clip heights to a fixed metre-like scale for colour lookup
 M_SCALE =  5000.0
@@ -119,4 +121,7 @@ img_array = apply_colour_stops(heights_m, STOPS)
 
 from PIL import Image
 img = Image.fromarray(img_array.transpose(1, 0, 2))
+img.show()
+
+img = Image.fromarray(BiomePlugin.to_rgb(biomes).transpose(1, 0, 2))
 img.show()
