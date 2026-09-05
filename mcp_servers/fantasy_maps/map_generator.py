@@ -58,6 +58,15 @@ class WorldManager:
     def add_plugin(self, plugin : MapPlugin):
         self.__plugins.append(plugin)
 
+    def get_plugin(self, name : str) -> MapPlugin | None:
+        """
+        Returns the first registered plugin with the given name, or None.
+        """
+        for plugin in self.__plugins:
+            if plugin.name == name:
+                return plugin
+        return None
+
     def save_manager_state(self, dir_name : str):
         """
         Saves all relevant data in the directory passed as parameter (creating it if it doesn't exist)

@@ -2,22 +2,20 @@ import numpy as np
 
 from map_generator import WorldManager
 from biome_plugin import BiomePlugin
+from region_manager import RegionManager
 
 manager = WorldManager()
 
 manager.load('mcp_servers/fantasy_maps/basic')
-b_plugin = BiomePlugin()
-manager.add_plugin(b_plugin)
-
-manager.save_manager_state('mcp_servers/fantasy_maps/basic')
-manager.load('mcp_servers/fantasy_maps/basic')
+regions_boundary = RegionManager(manager)
+manager.add_plugin(regions_boundary)
 
 height = 400
 width = height * 2
 # points, heights = manager.world_map(height, 3)
-points, heights, features = manager.height_map(WorldManager.coordinates_to_point(np.array([0, -5 * np.pi / 8])), 4000, d=10, lod=2)
+points, heights, features = manager.height_map(WorldManager.coordinates_to_point(np.array([0, -3 * np.pi / 8])), 4000, d=10, lod=2)
 hydrography = features['hydrography']
-biomes = features['biomes']
+regions_boundary = features['regions'].astype(bool)
 
 # clip heights to a fixed metre-like scale for colour lookup
 M_SCALE =  5000.0
@@ -53,6 +51,7 @@ def apply_colour_stops(heights_m, stops):
     img[heights_m >= stops[-1][0]] = stops[-1][1]
 
     img[np.logical_or(hydrography == 1, hydrography == 2)] = np.array([64, 164, 223], dtype=np.uint8)
+    img[regions_boundary] = np.array([0,0,0], dtype=np.uint8)
 
     return np.clip(img, 0, 255).astype(np.uint8)
 
@@ -121,7 +120,4 @@ img_array = apply_colour_stops(heights_m, STOPS)
 
 from PIL import Image
 img = Image.fromarray(img_array.transpose(1, 0, 2))
-img.show()
-
-img = Image.fromarray(BiomePlugin.to_rgb(biomes).transpose(1, 0, 2))
 img.show()

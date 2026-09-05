@@ -321,22 +321,11 @@ class BiomePlugin(MapPlugin):
 
     # ------------------------------------------------------------------
     def save(self, directory: str):
-        """Save plugin metadata (palette + enum names) to directory."""
-        os.makedirs(directory, exist_ok=True)
-        payload = {
-            'name': self.name,
-            'biomes': {b.name: int(b) for b in Biome},
-            'colours': {b.name: list(BIOME_COLOURS[b]) for b in Biome},
-        }
-        with open(os.path.join(directory, self.SAVE_FILENAME), 'w') as f:
-            json.dump(payload, f, indent=2)
+        # No relevant data
+        pass
 
     # ------------------------------------------------------------------
     @classmethod
     def load(cls, directory: str, **kwargs) -> 'BiomePlugin':
         """Load a previously saved BiomePlugin (currently stateless, so just re-instantiate)."""
-        path = os.path.join(directory, cls.SAVE_FILENAME)
-        if not os.path.exists(path):
-            raise FileNotFoundError(f'BiomePlugin save file not found: {path}')
-        # The plugin has no trained state; loading just validates the file exists.
         return cls()
