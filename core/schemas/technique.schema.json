@@ -1,0 +1,66 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://homebrew.local/schemas/technique.schema.json",
+  "title": "Technique",
+  "type": "object",
+  "required": [
+    "id",
+    "name",
+    "cost_xp",
+    "summary"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "$ref": "common.schema.json#/$defs/id"
+    },
+    "name": {
+      "type": "string"
+    },
+    "requires": {
+      "$ref": "common.schema.json#/$defs/requirement"
+    },
+    "cost_xp": {
+      "type": [
+        "integer",
+        "string"
+      ],
+      "description": "Integer, or expression using rank."
+    },
+    "repeatable": {
+      "enum": [
+        "no",
+        "ranked",
+        "distinct"
+      ],
+      "description": "ranked: rank N needs rank N-1 (Sneak Attack). distinct: taken again with a different choice (Extra Language)."
+    },
+    "choice": {
+      "type": "string",
+      "description": "For distinct techniques, what is chosen each time (e.g. language)."
+    },
+    "modifiers": {
+      "type": "array",
+      "items": {
+        "$ref": "common.schema.json#/$defs/modifier"
+      }
+    },
+    "grants": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Non-numeric grants, e.g. language:<choice>."
+    },
+    "summary": {
+      "$ref": "common.schema.json#/$defs/summary"
+    },
+    "text": {
+      "type": "string",
+      "description": "Full rules text for lookup_rule."
+    },
+    "source": {
+      "$ref": "common.schema.json#/$defs/source"
+    }
+  }
+}

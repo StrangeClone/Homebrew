@@ -1,0 +1,71 @@
+{
+  "id": "advanced_abilities",
+  "name": "Advanced Abilities System",
+  "version": "0.1",
+  "status": "in_development",
+  "start_only": true,
+  "summary": "Add, merge or split abilities. Example preset: compact to Physique, Agility, Mind, Soul.",
+  "source": {
+    "file": "rules/expansions/advanced_skill_system/Advanced Abilities System.md"
+  },
+  "options": {
+    "preset": {
+      "default": "compact4",
+      "description": "compact4, or a custom ability list"
+    },
+    "ability_xp_unit": {
+      "default": 200,
+      "description": "Scale with the number of abilities"
+    }
+  },
+  "adds": {
+    "abilities": [
+      {
+        "id": "physique",
+        "name": "Physique",
+        "abbr": "PHY",
+        "summary": "Strength and Constitution combined."
+      },
+      {
+        "id": "agility",
+        "name": "Agility",
+        "abbr": "AGI",
+        "summary": "Dexterity."
+      },
+      {
+        "id": "mind",
+        "name": "Mind",
+        "abbr": "MND",
+        "summary": "Intelligence."
+      },
+      {
+        "id": "soul",
+        "name": "Soul",
+        "abbr": "SOL",
+        "summary": "Wisdom and Charisma combined."
+      }
+    ]
+  },
+  "removes": {
+    "abilities": [
+      "strength",
+      "dexterity",
+      "constitution",
+      "intelligence",
+      "wisdom",
+      "charisma"
+    ]
+  },
+  "ability_map": {
+    "strength": "physique",
+    "constitution": "physique",
+    "dexterity": "agility",
+    "intelligence": "mind",
+    "wisdom": "soul",
+    "charisma": "soul"
+  },
+  "open_questions": [
+    "How are merged scores generated (one roll, or sum of two)?",
+    "Pairs well with advanced_skills: make it a recommendation or a requirement?"
+  ]
+}

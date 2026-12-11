@@ -1,0 +1,11 @@
+{
+  "id": "fourth_era",
+  "name": "The Fourth Era",
+  "order": 4,
+  "summary": "The Undead Scourge and the Second War of the Worlds; the present, uneasy peace.",
+  "description": "The fourth Era starts roughly three thousands year ago, with the Second War of the Worlds, when the Undead Scrouge was unleashed on Elerin. Fiends started spreading a demonic plague that turned mortals into walking corpes. Many empires collapsed against the invaders, and again the Nakan communities were forced out of their isolation to avoid complete destruction of the planet. The war waged for twelve centuries, before the Scrouge was ultimately purged. The era is still ongoing and the memory of the ancient wars is slowly fading, thanks to various centuries of relative peace with only occasional fiendish incursions. But all the immortal beings on the planet are well aware that peace is only temporary, and a new crisis could appear at any time.",
+  "start": {
+    "years_ago": 3000,
+    "text": "Roughly three thousand years ago"
+  }
+}

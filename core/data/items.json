@@ -1,0 +1,154 @@
+[
+  {
+    "id": "dagger",
+    "name": "Dagger / small knife",
+    "kind": "weapon",
+    "skill": "melee_fight.swords",
+    "damage": "1d4",
+    "weapon_tags": [
+      "blade",
+      "light",
+      "thrown"
+    ],
+    "status": "canonical",
+    "summary": "Light blade, 1d4."
+  },
+  {
+    "id": "short_sword",
+    "name": "Short sword",
+    "kind": "weapon",
+    "skill": "melee_fight.swords",
+    "damage": "1d6",
+    "weapon_tags": [
+      "blade",
+      "light"
+    ],
+    "status": "canonical",
+    "summary": "Short blade, 1d6."
+  },
+  {
+    "id": "sword",
+    "name": "Sword",
+    "kind": "weapon",
+    "skill": "melee_fight.swords",
+    "damage": "1d8",
+    "weapon_tags": [
+      "blade"
+    ],
+    "status": "canonical",
+    "summary": "One-handed blade, 1d8."
+  },
+  {
+    "id": "mace",
+    "name": "Mace",
+    "kind": "weapon",
+    "skill": "melee_fight.maces",
+    "damage": "1d6",
+    "weapon_tags": [
+      "blunt"
+    ],
+    "status": "canonical",
+    "summary": "Blunt one-handed weapon, 1d6."
+  },
+  {
+    "id": "axe",
+    "name": "Axe",
+    "kind": "weapon",
+    "skill": "melee_fight.axes",
+    "damage": "1d8",
+    "weapon_tags": [
+      "blade"
+    ],
+    "status": "canonical",
+    "summary": "One-handed axe, 1d8."
+  },
+  {
+    "id": "spear",
+    "name": "Spear",
+    "kind": "weapon",
+    "skill": "melee_fight.poles",
+    "damage": "1d6",
+    "weapon_tags": [
+      "reach",
+      "thrown"
+    ],
+    "status": "canonical",
+    "summary": "Pole weapon, 1d6."
+  },
+  {
+    "id": "shortbow",
+    "name": "Shortbow",
+    "kind": "weapon",
+    "skill": "ranged_fight.bows",
+    "damage": "1d6",
+    "weapon_tags": [
+      "ranged",
+      "two_handed"
+    ],
+    "status": "canonical",
+    "summary": "Bow, 1d6."
+  },
+  {
+    "id": "crossbow",
+    "name": "Crossbow",
+    "kind": "weapon",
+    "skill": "ranged_fight.crossbows",
+    "damage": "1d8",
+    "weapon_tags": [
+      "ranged",
+      "two_handed"
+    ],
+    "status": "canonical",
+    "summary": "Crossbow, 1d8."
+  },
+  {
+    "id": "leather_armor",
+    "name": "Leather armor",
+    "kind": "armor",
+    "armor_bonus": 2,
+    "status": "canonical",
+    "summary": "Light armor, +2 AC."
+  },
+  {
+    "id": "chainmail",
+    "name": "Chainmail",
+    "kind": "armor",
+    "armor_bonus": 4,
+    "status": "canonical",
+    "summary": "Medium armor, +4 AC."
+  },
+  {
+    "id": "shield",
+    "name": "Shield",
+    "kind": "shield",
+    "armor_bonus": 1,
+    "status": "canonical",
+    "summary": "Wooden shield, +1 AC."
+  },
+  {
+    "id": "thieves_tools",
+    "name": "Thieves' tools",
+    "kind": "tool",
+    "status": "canonical",
+    "summary": "Lockpicks and probes."
+  },
+  {
+    "id": "flute",
+    "name": "Flute",
+    "kind": "gear",
+    "status": "canonical",
+    "summary": "Wooden flute."
+  },
+  {
+    "id": "greatsword",
+    "name": "Great Sword",
+    "kind": "weapon",
+    "skill": "melee_fight.swords",
+    "damage": "2d6",
+    "status": "canonical",
+    "weapon_tags": [
+      "blade",
+      "two_handed"
+    ]
+  }
+]

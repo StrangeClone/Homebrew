@@ -1,0 +1,808 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Homebrew data editor</title>
+<style>
+:root {
+  --bg: #f6f3ec; --panel: #fffdf8; --ink: #2b2620; --muted: #7a7064; --line: #e2dccf;
+  --accent: #8a3b12; --accent-soft: #f3e2d6; --ok: #2f6b3a; --bad: #a12a2a; --warn: #8a6a12;
+  --core: #3d5a80; --setting: #6a4c93;
+}
+* { box-sizing: border-box; }
+body { margin: 0; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: var(--bg); height: 100vh; display: flex; flex-direction: column; }
+header { display: flex; align-items: center; gap: 12px; padding: 8px 14px; border-bottom: 1px solid var(--line); background: var(--panel); }
+header h1 { font-size: 16px; margin: 0 12px 0 0; font-weight: 650; }
+header .spacer { flex: 1; }
+select, input, textarea, button { font: inherit; color: inherit; }
+input, textarea, select { border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; background: #fff; }
+input:focus, textarea:focus, select:focus { outline: 2px solid var(--accent-soft); border-color: var(--accent); }
+input.bad, textarea.bad { border-color: var(--bad); background: #fff6f6; }
+textarea { width: 100%; resize: vertical; min-height: 60px; }
+button { border: 1px solid var(--line); background: #fff; border-radius: 6px; padding: 5px 10px; cursor: pointer; }
+button:hover { border-color: var(--accent); }
+button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+button.primary:disabled { opacity: .5; cursor: default; }
+button.danger { color: var(--bad); }
+button.small { padding: 1px 7px; font-size: 12px; }
+button.link { border: none; background: none; color: var(--accent); padding: 0 4px; }
+main { flex: 1; display: grid; grid-template-columns: 190px 320px 1fr; min-height: 0; }
+nav, #list, #editor { overflow: auto; min-height: 0; }
+nav { border-right: 1px solid var(--line); padding: 8px 0; background: var(--panel); }
+nav a { display: flex; justify-content: space-between; padding: 6px 14px; color: inherit; text-decoration: none; cursor: pointer; }
+nav a:hover { background: var(--bg); }
+nav a.active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+nav .count { color: var(--muted); font-size: 12px; }
+#list { border-right: 1px solid var(--line); display: flex; flex-direction: column; }
+#listTools { position: sticky; top: 0; background: var(--bg); padding: 8px; display: flex; gap: 6px; border-bottom: 1px solid var(--line); z-index: 1; }
+#listTools input { flex: 1; }
+#listTools button { white-space: nowrap; }
+.group { padding: 8px 10px 2px; font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+.row { padding: 6px 10px; border-bottom: 1px solid #efeae0; cursor: pointer; }
+.row:hover { background: #fbf8f1; }
+.row.active { background: var(--accent-soft); }
+.row.removed .name { text-decoration: line-through; color: var(--muted); }
+.row .name { font-weight: 550; }
+.row .sub { color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.badge { display: inline-block; font-size: 10.5px; padding: 0 6px; border-radius: 9px; margin-left: 4px; vertical-align: 1px; border: 1px solid currentColor; }
+.b-core { color: var(--core); } .b-setting { color: var(--setting); } .b-over { color: var(--warn); }
+.b-removed { color: var(--bad); } .b-status { color: var(--muted); }
+#editor { padding: 0 22px 60px; }
+#editorHead { position: sticky; top: 0; background: var(--bg); padding: 12px 0 8px; z-index: 2; border-bottom: 1px solid var(--line); margin-bottom: 12px; }
+#editorHead h2 { margin: 0 0 2px; font-size: 20px; }
+.where { color: var(--muted); font-size: 12px; font-family: ui-monospace, monospace; }
+.actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; align-items: center; }
+.tabs { margin-left: auto; display: flex; }
+.tabs button { border-radius: 0; } .tabs button:first-child { border-radius: 6px 0 0 6px; } .tabs button:last-child { border-radius: 0 6px 6px 0; }
+.tabs button.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+.msg { margin-top: 8px; padding: 6px 10px; border-radius: 6px; font-size: 13px; }
+.msg.ok { background: #e8f3ea; color: var(--ok); } .msg.bad { background: #fbeaea; color: var(--bad); } .msg.info { background: #eef1f6; color: var(--core); }
+.empty { color: var(--muted); padding: 40px 0; text-align: center; }
+.field { margin: 0 0 12px; }
+.field > label { display: block; font-weight: 600; font-size: 13px; margin-bottom: 3px; }
+.field > label .req { color: var(--bad); }
+.field > label .help { font-weight: 400; color: var(--muted); font-size: 12px; margin-left: 6px; }
+.field input[type=text], .field input[type=number], .field select { min-width: 220px; }
+.field input.wide { width: 100%; }
+.box { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px 2px; background: var(--panel); }
+.box .box { background: #fff; }
+.arr-item { display: flex; gap: 6px; align-items: flex-start; margin-bottom: 8px; }
+.arr-item > .body { flex: 1; min-width: 0; }
+.arr-item > .ctl { display: flex; flex-direction: column; gap: 2px; }
+.arr-item.inline > .ctl { flex-direction: row; align-self: center; }
+.map-row { display: flex; gap: 6px; align-items: flex-start; margin-bottom: 6px; }
+.map-row > input.key { width: 200px; min-width: 0 !important; }
+.map-row > .body { flex: 1; }
+.checks { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.checks label { font-weight: 400; }
+.add-fields { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 12px; }
+.add-fields span { color: var(--muted); font-size: 12px; align-self: center; }
+.variant { margin-bottom: 6px; }
+#json { width: 100%; min-height: 60vh; font-family: ui-monospace, monospace; font-size: 13px; }
+dialog { border: 1px solid var(--line); border-radius: 10px; padding: 18px 20px; max-width: 640px; width: 90vw; }
+dialog::backdrop { background: rgba(0,0,0,.25); }
+dialog ul { padding-left: 18px; max-height: 50vh; overflow: auto; }
+nav .section { padding: 12px 14px 4px; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.md-tools { display: flex; justify-content: flex-end; margin-top: -2px; }
+.md-preview { border: 1px dashed var(--line); border-radius: 6px; padding: 4px 12px; background: #fff; margin-top: 4px; }
+.md-preview blockquote { border-left: 3px solid var(--line); margin: 6px 0; padding: 0 10px; color: #4d453b; }
+#stopped { display: none; position: fixed; inset: 0; background: rgba(246,243,236,.94); z-index: 10; align-items: center; justify-content: center; text-align: center; font-size: 16px; }
+#stopped.on { display: flex; }
+.mono { font-family: ui-monospace, monospace; font-size: 12px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>⚔ Homebrew data</h1>
+  <label>Setting
+    <select id="setting"></select>
+  </label>
+  <span id="settingHelp" class="where"></span>
+  <span class="spacer"></span>
+  <span id="validation" class="where"></span>
+  <button id="checkBtn" title="Validate every file and load the rules with homebrew_rules">Check all data</button>
+  <button id="quitBtn" title="Stop the editor">Quit</button>
+</header>
+<main>
+  <nav id="kinds"></nav>
+  <section id="list">
+    <div id="listTools">
+      <input id="search" type="search" placeholder="Search name, id, text…">
+      <button id="newBtn" class="primary" title="Create a new entry">+ New</button>
+    </div>
+    <div id="rows"></div>
+  </section>
+  <section id="editor"><div class="empty">Pick an entry on the left, or create a new one.</div></section>
+</main>
+
+<div id="stopped"><div><h2>The editor has stopped</h2><p id="stoppedWhy">You can close this window.</p></div></div>
+<dialog id="dlg"><div id="dlgBody"></div><div class="actions" id="dlgActions"></div></dialog>
+<div id="datalists"></div>
+
+<script>
+"use strict";
+const $ = (sel, el = document) => el.querySelector(sel);
+const h = (tag, attrs = {}, ...kids) => {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v === undefined || v === null || v === false) continue;
+    if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+    else if (k === "class") el.className = v;
+    else if (k === "value") el.value = v;
+    else el.setAttribute(k, v === true ? "" : v);
+  }
+  for (const kid of kids.flat()) if (kid !== null && kid !== undefined && kid !== false)
+    el.append(kid instanceof Node ? kid : document.createTextNode(String(kid)));
+  return el;
+};
+async function api(path, body) {
+  const res = await fetch(path, body === undefined ? {} : {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+  const data = await res.json();
+  if (!res.ok) { const e = new Error(data.error || res.statusText); e.data = data; throw e; }
+  return data;
+}
+
+const S = {
+  meta: null, setting: localStorage.getItem("hb.setting") || "", kind: localStorage.getItem("hb.kind") || "spells",
+  catalog: {}, removed: {}, schemas: {}, cur: null, view: "form", search: "",
+};
+// cur = {kind, layer: "core"|"setting", file, index, data, original, dirty, row}
+
+// ------------------------------------------------------------------------------------------- loading
+async function init() {
+  S.meta = await api("/api/meta");
+  const sel = $("#setting");
+  sel.append(h("option", {value: ""}, "Core only"));
+  for (const s of S.meta.settings) sel.append(h("option", {value: s}, s));
+  if (!S.meta.settings.includes(S.setting)) S.setting = "";
+  sel.value = S.setting;
+  sel.onchange = async () => {
+    if (!confirmLeave()) { sel.value = S.setting; return; }
+    S.setting = sel.value; localStorage.setItem("hb.setting", S.setting); S.cur = null;
+    await reload(); renderEditor();
+  };
+  $("#validation").textContent = S.meta.validation ? "✓ schema validation on" : "⚠ schema validation off (pip install jsonschema referencing)";
+  if (!S.meta.kinds.some(k => k.kind === S.kind)) S.kind = "spells";
+  $("#search").oninput = e => { S.search = e.target.value.toLowerCase(); renderRows(); };
+  $("#newBtn").onclick = newEntry;
+  $("#checkBtn").onclick = checkAll;
+  $("#quitBtn").onclick = quit;
+  startHeartbeat();
+  window.addEventListener("beforeunload", e => { if (S.cur && S.cur.dirty) { e.preventDefault(); e.returnValue = ""; } });
+  document.addEventListener("keydown", e => { if ((e.ctrlKey || e.metaKey) && e.key === "s") { e.preventDefault(); if (S.cur) save(); } });
+  await reload();
+}
+
+async function reload() {
+  const r = await api("/api/catalog?setting=" + encodeURIComponent(S.setting));
+  S.catalog = r.catalog; S.removed = r.removed || {};
+  $("#settingHelp").textContent = S.setting ? `core/data + settings/${S.setting}/data` : "core/data (shared by every setting)";
+  buildDatalists(); renderKinds(); renderRows();
+}
+
+async function schemaFor(kind) {
+  if (!(kind in S.schemas)) S.schemas[kind] = (await api("/api/schema?kind=" + kind)).schema;
+  return S.schemas[kind];
+}
+
+// ------------------------------------------------------------------------------------------- lists
+function renderKinds() {
+  const nav = $("#kinds"); nav.replaceChildren();
+  let section = null;
+  for (const k of S.meta.kinds) {
+    if (k.section !== section) { section = k.section; nav.append(h("div", {class: "section"}, section)); }
+    const rows = S.catalog[k.kind] || [];
+    nav.append(h("a", {class: k.kind === S.kind ? "active" : "", onclick: () => {
+      if (!confirmLeave()) return;
+      S.kind = k.kind; localStorage.setItem("hb.kind", S.kind); renderKinds(); renderRows();
+    }}, h("span", {}, k.label), h("span", {class: "count"}, rows.filter(r => !r.removed).length)));
+  }
+}
+
+function matches(r) {
+  if (!S.search) return true;
+  return [r.name, r.id, r.summary, r.group].join(" ").toLowerCase().includes(S.search);
+}
+
+function renderRows() {
+  const box = $("#rows"); box.replaceChildren();
+  const rows = (S.catalog[S.kind] || []).filter(matches);
+  const groups = {};
+  for (const r of rows) (groups[r.group || "—"] ||= []).push(r);
+  const names = Object.keys(groups).sort();
+  if (!rows.length) box.append(h("div", {class: "empty"}, S.search ? "Nothing matches." : "No entries yet. Use + New."));
+  for (const g of names) {
+    if (names.length > 1) box.append(h("div", {class: "group"}, g));
+    for (const r of groups[g].sort((a, b) => ((a.order ?? 1e9) - (b.order ?? 1e9)) || String(a.name).localeCompare(String(b.name)))) {
+      const active = S.cur && S.cur.file === r.file && S.cur.index === r.index;
+      box.append(h("div", {class: "row" + (active ? " active" : "") + (r.removed ? " removed" : ""), onclick: () => openRow(r)},
+        h("div", {class: "name"}, r.name || r.id, badges(r)),
+        h("div", {class: "sub"}, r.error ? "⚠ " + r.error : (r.summary || r.id))));
+    }
+  }
+}
+
+function badges(r) {
+  const out = [];
+  if (S.setting) out.push(r.layer === "core" ? h("span", {class: "badge b-core"}, "core") : h("span", {class: "badge b-setting"}, S.setting));
+  if (r.overrides) out.push(h("span", {class: "badge b-over", title: "Replaces fields of the core entry with the same id"}, "overrides core"));
+  if (r.overridden) out.push(h("span", {class: "badge b-over", title: `${S.setting} replaces some of these fields`}, "overridden"));
+  if (r.removed) out.push(h("span", {class: "badge b-removed"}, "hidden in " + S.setting));
+  if (r.status && r.status !== "canonical") out.push(h("span", {class: "badge b-status"}, r.status));
+  return out;
+}
+
+function buildDatalists() {
+  const ids = k => (S.catalog[k] || []).filter(r => !r.removed).map(r => r.id);
+  const lists = {
+    abilities: ids("abilities"), skills: ids("skills"), items: ids("items"), species: ids("species"),
+    techniques: ids("techniques"), conditions: ids("conditions"), creatures: ids("creatures"), spells: ids("spells"),
+    deities: ids("deities"), pantheons: ids("pantheons"), species_groups: ids("species_groups"),
+    everything: Object.values(S.catalog).flat().filter(r => !r.removed && r.kind !== "calendar").map(r => r.id),
+    schools: ids("skills").filter(s => s.startsWith("magic.")).map(s => s.slice(6)),
+  };
+  const box = $("#datalists"); box.replaceChildren();
+  for (const [k, vals] of Object.entries(lists))
+    box.append(h("datalist", {id: "dl-" + k}, [...new Set(vals)].map(v => h("option", {value: v}))));
+}
+
+// ------------------------------------------------------------------------------------------- open / new
+function confirmLeave() {
+  return !(S.cur && S.cur.dirty) || confirm("You have unsaved changes. Discard them?");
+}
+
+async function openRow(r) {
+  if (!confirmLeave()) return;
+  const q = `/api/entry?file=${encodeURIComponent(r.file)}&index=${r.index === null ? "" : r.index}`;
+  const {data} = await api(q);
+  S.cur = {kind: r.kind, layer: r.layer, file: r.file, index: r.index, data, original: JSON.stringify(data), dirty: false, row: r};
+  await renderEditor(); renderRows();
+}
+
+function skeleton(schema, root) {
+  schema = resolve(schema, root);
+  if (schema.default !== undefined) return clone(schema.default);
+  const t = mainType(schema);
+  if (schema.enum) return schema.enum[0];
+  if (t === "object") {
+    const o = {};
+    for (const k of schema.required || []) if (schema.properties && schema.properties[k]) o[k] = skeleton(schema.properties[k], root);
+    return o;
+  }
+  if (t === "array") return [];
+  if (t === "integer" || t === "number") return 0;
+  if (t === "boolean") return false;
+  return "";
+}
+
+async function newEntry() {
+  if (!confirmLeave()) return;
+  const kind = S.kind;
+  if (kind === "calendar") {
+    if (!S.setting) return alert("A calendar belongs to a setting: pick one at the top first.");
+    if ((S.catalog.calendar || []).length) return alert(`${S.setting} already has a calendar.`);
+  }
+  const schema = await schemaFor(kind);
+  const where = kind === "calendar" ? "setting" : S.setting ? await ask(`New ${label(kind).toLowerCase()} entry`,
+      "Where should it live?", [["setting", `Only in ${S.setting}`], ["core", "Core (every setting)"]]) : "core";
+  if (!where) return;
+  const data = schema ? skeleton(schema, schema) : {id: "", name: ""};
+  // handy defaults: every ability at 10 for a new creature
+  if (data.abilities && typeof data.abilities === "object" && !Object.keys(data.abilities).length)
+    for (const a of (S.catalog.abilities || []).filter(r => !r.removed)) data.abilities[a.id] = 10;
+  S.cur = {kind, layer: where, file: null, index: null, data, original: null, dirty: true,
+    row: kind === "calendar" ? {name: `${S.setting} calendar`} : null};
+  await renderEditor(); renderRows();
+}
+
+function ask(title, text, options) {
+  return new Promise(resolveP => {
+    const dlg = $("#dlg");
+    $("#dlgBody").replaceChildren(h("h3", {}, title), h("p", {}, text));
+    $("#dlgActions").replaceChildren(
+      ...options.map(([v, l], i) => h("button", {class: i === 0 ? "primary" : "", onclick: () => { dlg.close(); resolveP(v); }}, l)),
+      h("button", {onclick: () => { dlg.close(); resolveP(null); }}, "Cancel"));
+    dlg.showModal();
+  });
+}
+const kindInfo = kind => S.meta.kinds.find(k => k.kind === kind) || {label: kind};
+const label = kind => kindInfo(kind).label;
+const title = c => c.data.name || (c.row && c.row.name) || c.data.id || "New entry";
+
+// ------------------------------------------------------------------------------------------- editor
+async function renderEditor() {
+  const ed = $("#editor");
+  const c = S.cur;
+  if (!c) { ed.replaceChildren(h("div", {class: "empty"}, "Pick an entry on the left, or create a new one.")); return; }
+  const schema = await schemaFor(c.kind);
+  const r = c.row || {};
+  const isSettingLayer = c.layer === "setting";
+  const head = h("div", {id: "editorHead"},
+    h("h2", {}, title(c),
+      S.setting ? (isSettingLayer ? h("span", {class: "badge b-setting"}, S.setting) : h("span", {class: "badge b-core"}, "core")) : null,
+      r.overrides ? h("span", {class: "badge b-over"}, "overrides core") : null,
+      r.removed ? h("span", {class: "badge b-removed"}, "hidden in " + S.setting) : null),
+    h("div", {class: "where"}, c.file ? c.file + (c.index !== null ? `  [#${c.index}]` : "") : `not saved yet: will go in ${isSettingLayer ? "settings/" + S.setting + "/data" : "core/data"}`),
+    h("div", {class: "actions"},
+      h("button", {class: "primary", id: "saveBtn", disabled: !c.dirty, onclick: () => save()}, "Save"),
+      c.file ? h("button", {disabled: !c.dirty, onclick: revert}, "Revert") : null,
+      c.file && c.kind !== "calendar" ? h("button", {onclick: duplicate, title: "Start a new entry from a copy of this one"}, "Duplicate") : null,
+      c.file && S.setting && c.layer === "core" && !r.overridden ? h("button", {onclick: overrideInSetting, title: `Save a copy in ${S.setting} that replaces this core entry there`}, `Customize for ${S.setting}`) : null,
+      c.file && S.setting && c.layer === "core" && kindInfo(c.kind).removable ? h("button", {onclick: toggleRemoved}, r.removed ? `Show again in ${S.setting}` : `Hide in ${S.setting}`) : null,
+      r.overrides ? h("button", {onclick: openCore}, "Open core version") : null,
+      c.file ? h("button", {class: "danger", onclick: del}, "Delete") : null,
+      h("div", {class: "tabs"},
+        h("button", {class: S.view === "form" ? "on" : "", onclick: () => switchView("form")}, "Form"),
+        h("button", {class: S.view === "json" ? "on" : "", onclick: () => switchView("json")}, "JSON"))),
+    h("div", {id: "msg"}));
+  const body = h("div", {id: "formBody"});
+  ed.replaceChildren(head, body);
+  if (r.overrides) note("info", "This setting entry overrides the core one: the fields here replace core's, the rest come from core.");
+  if (r.overridden) note("info", `${S.setting} has its own version of this entry (fields there win). Edits here change core for every setting.`);
+  renderBody(schema);
+  liveValidate();
+}
+
+function renderBody(schema) {
+  const body = $("#formBody");
+  const c = S.cur;
+  if (S.view === "json") {
+    const ta = h("textarea", {id: "json", spellcheck: "false"});
+    ta.value = JSON.stringify(c.data, null, 2);
+    ta.oninput = () => {
+      try { c.data = JSON.parse(ta.value); ta.classList.remove("bad"); markDirty(); }
+      catch (e) { ta.classList.add("bad"); }
+    };
+    body.replaceChildren(ta);
+    return;
+  }
+  if (!schema) {
+    body.replaceChildren(h("p", {class: "msg info"}, "No schema found for this kind; edit it in the JSON view."));
+    return;
+  }
+  body.replaceChildren(fieldFor(schema, schema, [], c.data, true, "", null));
+}
+
+function switchView(v) {
+  if (S.view === "json" && v === "form") {
+    const ta = $("#json"); if (ta && ta.classList.contains("bad")) { note("bad", "Fix the JSON before going back to the form."); return; }
+  }
+  S.view = v; renderEditor();
+}
+
+function rerender() {
+  const y = $("#editor").scrollTop;
+  renderBody(S.schemas[S.cur.kind]);
+  $("#editor").scrollTop = y;
+}
+
+function markDirty() {
+  const c = S.cur;
+  c.dirty = c.original === null || JSON.stringify(c.data) !== c.original;
+  const b = $("#saveBtn"); if (b) b.disabled = !c.dirty;
+  const t = $("#editorHead h2"); if (t && t.firstChild) t.firstChild.textContent = title(c);
+  liveValidate();
+}
+
+let vTimer = null;
+function liveValidate() {
+  clearTimeout(vTimer);
+  vTimer = setTimeout(async () => {
+    if (!S.cur || !S.meta.validation) return;
+    const r = await api("/api/validate", {kind: S.cur.kind, data: S.cur.data, setting: S.cur.layer === "setting" ? S.setting : ""});
+    const el = $("#vstate") || $("#msg").appendChild(h("div", {id: "vstate"}));
+    el.className = "msg " + (r.error ? "bad" : "ok");
+    el.textContent = r.error ? "Not valid yet: " + r.error : "✓ Matches the schema";
+  }, 350);
+}
+
+function note(kind, text, extra) {
+  const m = $("#msg"); if (!m) return;
+  m.append(h("div", {class: "msg " + kind}, text, extra || null));
+}
+function clearNotes() { const m = $("#msg"); if (m) m.replaceChildren(); }
+
+// ------------------------------------------------------------------------------------------- actions
+async function save(force = false) {
+  const c = S.cur;
+  clearNotes();
+  try {
+    const res = await api("/api/save", {kind: c.kind, data: c.data, setting: c.layer === "setting" ? S.setting : "",
+      file: c.file, index: c.index, force});
+    c.file = res.file; c.index = res.index; c.original = JSON.stringify(c.data); c.dirty = false;
+    await reload();
+    c.row = (S.catalog[c.kind] || []).find(r => r.file === c.file && r.index === c.index) || c.row;
+    await renderEditor(); renderRows();
+    note("ok", "Saved to " + c.file);
+  } catch (e) {
+    if (e.data && e.data.invalid) note("bad", "Not saved, the entry doesn't match the schema: " + e.message + " ",
+      h("button", {class: "small", onclick: () => save(true)}, "Save anyway"));
+    else note("bad", "Not saved: " + e.message);
+  }
+}
+
+function revert() {
+  const c = S.cur;
+  if (!c.original) return;
+  c.data = JSON.parse(c.original); c.dirty = false; renderEditor();
+}
+
+async function duplicate() {
+  if (!confirmLeave()) return;
+  const c = S.cur;
+  const data = clone(c.data);
+  data.id = (data.id || "entry") + "_copy";
+  if (data.name) data.name += " (copy)";
+  S.cur = {kind: c.kind, layer: c.layer, file: null, index: null, data, original: null, dirty: true, row: null};
+  await renderEditor(); renderRows();
+}
+
+async function overrideInSetting() {
+  if (!confirmLeave()) return;
+  const c = S.cur;
+  S.cur = {kind: c.kind, layer: "setting", file: null, index: null, data: clone(c.data), original: null, dirty: true,
+    row: {overrides: true}};
+  await renderEditor(); renderRows();
+  note("info", `Change what should differ in ${S.setting}, then Save. Core stays as it is.`);
+}
+
+async function openCore() {
+  const c = S.cur;
+  const r = (S.catalog[c.kind] || []).find(x => x.layer === "core" && x.id === c.data.id);
+  if (r) openRow(r);
+}
+
+async function toggleRemoved() {
+  const c = S.cur;
+  if (c.dirty && !confirm("Discard unsaved changes?")) return;
+  const removed = !c.row.removed;
+  await api("/api/remove", {setting: S.setting, kind: c.kind, id: c.data.id, removed});
+  await reload();
+  c.dirty = false; c.data = JSON.parse(c.original);
+  c.row = (S.catalog[c.kind] || []).find(r => r.file === c.file && r.index === c.index) || c.row;
+  await renderEditor(); renderRows();
+  note("ok", removed ? `Hidden in ${S.setting} (listed in setting.json). Core is unchanged.` : `Visible again in ${S.setting}.`);
+}
+
+async function del() {
+  const c = S.cur;
+  const what = c.layer === "core" ? "from core, for every setting" : `from ${S.setting}`;
+  const extra = c.layer === "core" && S.setting ? `\n\nTo drop it only in ${S.setting}, use "Hide in ${S.setting}" instead.` : "";
+  if (!confirm(`Delete "${c.data.name || c.data.id}" ${what}? A backup copy is kept in .editor_backups.${extra}`)) return;
+  try {
+    await api("/api/delete", {file: c.file, index: c.index});
+    S.cur = null; await reload(); renderEditor();
+  } catch (e) { note("bad", "Not deleted: " + e.message); }
+}
+
+async function checkAll() {
+  const btn = $("#checkBtn"); btn.disabled = true; btn.textContent = "Checking…";
+  try {
+    const r = await api("/api/check?setting=" + encodeURIComponent(S.setting));
+    const items = [...r.problems.map(p => h("li", {class: "mono"}, "✗ " + p)), ...r.warnings.map(w => h("li", {class: "mono"}, "⚠ " + w))];
+    const loaded = r.loaded ? `homebrew_rules loaded ${Object.entries(r.loaded).map(([k, v]) => v + " " + k).join(", ")}.` : "";
+    $("#dlgBody").replaceChildren(h("h3", {}, `Check: ${S.setting || "core only"}`),
+      h("p", {}, r.problems.length ? `${r.problems.length} problem(s) found. ` : "No problems found. ", loaded),
+      items.length ? h("ul", {}, items) : null);
+    $("#dlgActions").replaceChildren(h("button", {class: "primary", onclick: () => $("#dlg").close()}, "Close"));
+    $("#dlg").showModal();
+  } catch (e) { alert(e.message); }
+  btn.disabled = false; btn.textContent = "Check all data";
+}
+
+// ------------------------------------------------------------------------------------------- schema form
+const clone = v => v === undefined ? undefined : JSON.parse(JSON.stringify(v));
+function resolve(schema, root, depth = 0) {
+  if (!schema || typeof schema !== "object") return {};
+  if (schema.$ref && depth < 20) {
+    const m = schema.$ref.match(/^#\/\$defs\/(.+)$/);
+    const target = m && root.$defs ? root.$defs[m[1]] : null;
+    if (target) {
+      const {$ref, ...rest} = schema;
+      const res = resolve(target, root, depth + 1);
+      return {...res, ...rest, description: rest.description || res.description};
+    }
+  }
+  return schema;
+}
+function mainType(s) {
+  if (s.enum) return "enum";
+  if (s.oneOf || s.anyOf) return "variants";
+  let t = s.type;
+  if (Array.isArray(t)) {
+    const nn = t.filter(x => x !== "null");
+    t = nn.length === 1 ? nn[0] : "mixed";
+  }
+  if (!t) { if (s.properties || s.additionalProperties) return "object"; if (s.items) return "array"; return "any"; }
+  return t;
+}
+const ACRONYMS = {mp: "MP", hp: "HP", xp: "XP", ac: "AC", dc: "DC", id: "ID"};
+const pretty = k => String(k).split("_").map((w, i) => ACRONYMS[w] || (i ? w : w.charAt(0).toUpperCase() + w.slice(1))).join(" ");
+const LONG_TEXT = /^(effect|summary|description|text|note|notes|open_question|personality|appearance|background|backstory|history|lore|bio|at_higher_levels|higher_levels|details)$/;
+
+function getAt(path) { let v = S.cur.data; for (const p of path) { if (v == null) return undefined; v = v[p]; } return v; }
+function setAt(path, value, structural = false) {
+  if (!path.length) { S.cur.data = value; }
+  else {
+    let parent = S.cur.data;
+    for (const p of path.slice(0, -1)) parent = parent[p];
+    const last = path[path.length - 1];
+    if (value === undefined && !Array.isArray(parent)) delete parent[last]; else parent[last] = value;
+  }
+  markDirty();
+  if (structural) rerender();
+}
+
+function datalistFor(key, path) {
+  const p = path.map(String);
+  const inside = name => p.includes(name);
+  if (key === "skill") return "dl-skills";
+  if (key === "school") return "dl-schools";
+  if (key === "species") return "dl-species";
+  if (key === "ability") return "dl-abilities";
+  if (key === "technique") return "dl-techniques";
+  if (key === "condition") return "dl-conditions";
+  if (key === "pantheon") return "dl-pantheons";
+  if (key === "group" && S.cur && S.cur.kind === "species") return "dl-species_groups";
+  if (inside("members")) return "dl-deities";
+  if (inside("related")) return "dl-everything";
+  if (key === "id" && p.length > 1) {
+    if (inside("items") || inside("natural_weapons")) return "dl-items";
+    if (inside("techniques") || inside("free_techniques")) return "dl-techniques";
+    if (inside("conditions")) return "dl-conditions";
+    if (inside("spells")) return "dl-spells";
+    if (inside("ability")) return "dl-abilities";
+    if (inside("skill")) return "dl-skills";
+  }
+  if (inside("natural_weapons")) return "dl-items";
+  if (["spells", "known_spells"].includes(p[0])) return "dl-spells";
+  return null;
+}
+function keyListFor(key) {
+  if (/abilit/.test(key)) return "dl-abilities";
+  if (/skill/.test(key)) return "dl-skills";
+  return null;
+}
+
+// One field: label + widget. `top` = the entry itself.
+function fieldFor(schema, root, path, value, required, key, parentSchema) {
+  const s = resolve(schema, root);
+  const t = mainType(s);
+  if (path.length === 0) return objectWidget(s, root, path, value || {});
+  const title = s.title && !/schema/i.test(s.title) ? s.title : pretty(key);
+  const lab = typeof key === "number" ? null : h("label", {title: s.description || ""},
+    title, required ? h("span", {class: "req"}, " *") : null,
+    s.description ? h("span", {class: "help"}, s.description.length > 110 ? s.description.slice(0, 107) + "…" : s.description) : null,
+    !required && value !== undefined && (t === "object" || t === "array" || t === "variants" || t === "any")
+      ? h("button", {class: "link small", title: "Remove this field", onclick: () => setAt(path, undefined, true)}, "remove") : null);
+  return h("div", {class: "field", "data-path": path.join(".")}, lab, widget(s, root, path, value, required, key));
+}
+
+function widget(s, root, path, value, required, key) {
+  const t = mainType(s);
+  const lastKey = typeof key === "number" ? String(path[path.length - 2] ?? "") : key;
+  if (t === "enum") {
+    const sel = h("select", {onchange: e => {
+      const v = e.target.value; if (v === "") return setAt(path, undefined);
+      setAt(path, s.enum.find(x => String(x) === v));
+    }}, (!required || value === undefined) ? h("option", {value: ""}, "—") : null,
+      s.enum.map(x => h("option", {value: String(x)}, String(x))));
+    sel.value = value === undefined ? "" : String(value);
+    if (value !== undefined && !s.enum.includes(value)) { sel.append(h("option", {value: String(value)}, value + " (not allowed)")); sel.value = String(value); sel.classList.add("bad"); }
+    return sel;
+  }
+  if (t === "string" || t === "mixed") {
+    const long = LONG_TEXT.test(lastKey) || /markdown/i.test(s.description || "") || (typeof value === "string" && value.length > 80);
+    const parse = raw => {
+      if (raw === "") return required ? "" : undefined;
+      if (t === "mixed" && /^-?\d+(\.\d+)?$/.test(raw.trim()) && [].concat(s.type).some(x => x === "integer" || x === "number")) return Number(raw);
+      return raw;
+    };
+    const check = el => { if (s.pattern) { try { el.classList.toggle("bad", el.value !== "" && !new RegExp(s.pattern).test(el.value)); } catch (_) {} } };
+    if (long) {
+      const text = String(value ?? "");
+      const rows = Math.min(24, Math.max(3, text.split("\n").length + Math.ceil(text.length / 100)));
+      const preview = h("div", {class: "md-preview", style: "display:none"});
+      const ta = h("textarea", {rows, oninput: e => { setAt(path, parse(e.target.value)); if (preview.style.display !== "none") preview.innerHTML = markdown(e.target.value); }});
+      ta.value = text;
+      const toggle = h("button", {class: "link small", onclick: () => {
+        const on = preview.style.display === "none";
+        preview.style.display = on ? "" : "none"; ta.style.display = on ? "none" : "";
+        toggle.textContent = on ? "Edit" : "Preview"; if (on) preview.innerHTML = markdown(ta.value);
+      }}, "Preview");
+      return h("div", {}, ta, preview, h("div", {class: "md-tools"}, toggle));
+    }
+    const dl = datalistFor(key, path);
+    const inp = h("input", {type: "text", class: lastKey === "name" || lastKey === "id" ? "" : "wide", list: dl,
+      placeholder: s.examples ? "e.g. " + s.examples.slice(0, 3).join(", ") : (t === "mixed" ? "number or expression" : ""),
+      oninput: e => { check(e.target); setAt(path, parse(e.target.value)); }});
+    inp.value = value ?? ""; check(inp);
+    if (lastKey === "name" || lastKey === "id") inp.style.width = "340px";
+    return inp;
+  }
+  if (t === "integer" || t === "number") {
+    const inp = h("input", {type: "number", step: t === "integer" ? "1" : "any", min: s.minimum, max: s.maximum,
+      oninput: e => { const v = e.target.value; setAt(path, v === "" ? (required ? 0 : undefined) : (t === "integer" ? parseInt(v, 10) : parseFloat(v))); }});
+    inp.value = value ?? ""; inp.style.width = "120px"; inp.style.minWidth = "0";
+    return inp;
+  }
+  if (t === "boolean") {
+    const sel = h("select", {onchange: e => setAt(path, e.target.value === "" ? undefined : e.target.value === "true")},
+      required ? null : h("option", {value: ""}, "—"), h("option", {value: "true"}, "yes"), h("option", {value: "false"}, "no"));
+    sel.value = value === undefined ? "" : String(value); sel.style.minWidth = "90px";
+    return sel;
+  }
+  if (t === "object") return objectWidget(s, root, path, value);
+  if (t === "array") return arrayWidget(s, root, path, value);
+  if (t === "variants") return variantWidget(s, root, path, value, required, key);
+  return rawWidget(path, value);
+}
+
+function addButton(label, onclick) { return h("button", {class: "small", onclick}, "+ " + label); }
+
+function objectWidget(s, root, path, value) {
+  if (value === undefined) return addButton("Add", () => setAt(path, skeleton(s, root), true));
+  if (typeof value !== "object" || Array.isArray(value)) return rawWidget(path, value);
+  const props = s.properties || {};
+  const req = new Set(s.required || []);
+  const wrap = h("div", {class: path.length ? "box" : ""});
+  const order = [...Object.keys(props).filter(k => req.has(k)), ...Object.keys(props).filter(k => !req.has(k))];
+  const missing = [];
+  for (const k of order) {
+    const ps = resolve(props[k], root); const t = mainType(ps);
+    const present = value[k] !== undefined;
+    const complex = ["object", "array", "variants", "any"].includes(t);
+    if (complex && !present && !req.has(k)) { missing.push(k); continue; }
+    if (complex && !present && req.has(k)) value[k] = skeleton(ps, root);
+    wrap.append(fieldFor(props[k], root, [...path, k], value[k], req.has(k), k, s));
+  }
+  if (missing.length) wrap.append(h("div", {class: "add-fields"}, h("span", {}, "Add:"),
+    missing.map(k => addButton(pretty(k), () => setAt([...path, k], skeleton(resolve(props[k], root), root), true)))));
+  // map part: additionalProperties with a schema
+  const extraKeys = Object.keys(value).filter(k => !(k in props));
+  const ap = s.additionalProperties;
+  if (ap && typeof ap === "object") {
+    const lastKey = String(path[path.length - 1] ?? "");
+    const kl = keyListFor(lastKey);
+    for (const k of extraKeys) {
+      const keyInp = h("input", {class: "key", type: "text", value: k, list: kl, onchange: e => {
+        const nk = e.target.value.trim(); if (!nk || nk === k) return;
+        const o = {}; for (const [kk, vv] of Object.entries(value)) o[kk === k ? nk : kk] = vv;
+        setAt(path, o, true);
+      }});
+      wrap.append(h("div", {class: "map-row"}, keyInp,
+        h("div", {class: "body"}, widget(resolve(ap, root), root, [...path, k], value[k], true, k)),
+        h("button", {class: "small danger", title: "Remove", onclick: () => setAt([...path, k], undefined, true)}, "✕")));
+    }
+    const newKey = h("input", {type: "text", class: "key", placeholder: "new key", list: kl});
+    wrap.append(h("div", {class: "map-row"}, newKey, addButton("Add entry", () => {
+      const k = newKey.value.trim(); if (!k || k in value) return;
+      setAt([...path, k], skeleton(resolve(ap, root), root), true);
+    })));
+  } else if (extraKeys.length) {
+    // fields the schema doesn't know about: keep them, edit as JSON
+    wrap.append(h("div", {class: "field"}, h("label", {}, "Other fields", h("span", {class: "help"}, "not in the schema")),
+      extraKeys.map(k => h("div", {class: "map-row"}, h("input", {class: "key", type: "text", value: k, disabled: true}),
+        h("div", {class: "body"}, rawWidget([...path, k], value[k])),
+        h("button", {class: "small danger", onclick: () => setAt([...path, k], undefined, true)}, "✕")))));
+  }
+  if (!path.length) wrap.append(h("div", {class: "add-fields"}, h("span", {}, "Custom field:"),
+    (() => { const i = h("input", {type: "text", placeholder: "field name", style: "width:160px;min-width:0"});
+      return [i, addButton("Add", () => { const k = i.value.trim(); if (k && !(k in value)) setAt([k], "", true); })]; })()));
+  return wrap;
+}
+
+function arrayWidget(s, root, path, value) {
+  if (value === undefined) return addButton("Add", () => setAt(path, [], true));
+  if (!Array.isArray(value)) return rawWidget(path, value);
+  const is = resolve(s.items || {}, root);
+  if (mainType(is) === "enum") {
+    return h("div", {class: "checks"}, is.enum.map(opt => {
+      const cb = h("input", {type: "checkbox", onchange: e => {
+        const cur = new Set(getAt(path) || []);
+        e.target.checked ? cur.add(opt) : cur.delete(opt);
+        setAt(path, is.enum.filter(x => cur.has(x)));
+      }});
+      cb.checked = value.includes(opt);
+      return h("label", {}, cb, " " + opt);
+    }));
+  }
+  const wrap = h("div", {});
+  value.forEach((item, i) => {
+    const move = d => { const a = clone(value); const [x] = a.splice(i, 1); a.splice(i + d, 0, x); setAt(path, a, true); };
+    wrap.append(h("div", {class: "arr-item" + (["object", "array", "variants", "any"].includes(mainType(is)) ? "" : " inline")},
+      h("div", {class: "body"}, widget(is, root, [...path, i], item, true, i)),
+      h("div", {class: "ctl"},
+        i > 0 ? h("button", {class: "small", title: "Move up", onclick: () => move(-1)}, "↑") : null,
+        i < value.length - 1 ? h("button", {class: "small", title: "Move down", onclick: () => move(1)}, "↓") : null,
+        h("button", {class: "small danger", title: "Remove", onclick: () => { const a = clone(value); a.splice(i, 1); setAt(path, a, true); }}, "✕"))));
+  });
+  wrap.append(addButton("Add item", () => setAt(path, [...clone(value), skeleton(is, root)], true)));
+  return wrap;
+}
+
+function variantLabel(v, root, i) {
+  v = resolve(v, root);
+  if (v.title) return v.title;
+  if (v.required && v.required.length) return v.required.join(" + ");
+  if (v.enum) return "one of: " + v.enum.join(", ");
+  return mainType(v) || "option " + (i + 1);
+}
+function fits(v, value, root) {
+  v = resolve(v, root); const t = mainType(v);
+  if (value === undefined) return false;
+  if (t === "object") return value && typeof value === "object" && !Array.isArray(value) && (v.required || []).every(k => k in value)
+    && (v.additionalProperties !== false || !v.properties || Object.keys(value).every(k => k in v.properties));
+  if (t === "array") return Array.isArray(value);
+  if (t === "enum") return v.enum.includes(value);
+  if (t === "string") return typeof value === "string";
+  if (t === "integer" || t === "number") return typeof value === "number";
+  if (t === "boolean") return typeof value === "boolean";
+  return true;
+}
+function variantWidget(s, root, path, value, required, key) {
+  const vs = s.oneOf || s.anyOf;
+  let idx = vs.findIndex(v => fits(v, value, root));
+  if (value === undefined) idx = 0;
+  if (idx < 0) return h("div", {}, h("div", {class: "help"}, "Doesn't match any known shape; edit as JSON:"), rawWidget(path, value));
+  const sel = h("select", {class: "variant", onchange: e => setAt(path, skeleton(vs[+e.target.value], root), true)},
+    vs.map((v, i) => h("option", {value: i}, variantLabel(v, root, i))));
+  sel.value = String(idx);
+  if (value === undefined) value = skeleton(vs[0], root);
+  return h("div", {}, sel, widget(resolve(vs[idx], root), root, path, value, true, key));
+}
+
+// Small Markdown subset for previews: paragraphs, headings, lists, quotes, bold, italic.
+function markdown(src) {
+  const esc = t => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const inline = t => esc(t).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/\*(.+?)\*/g, "<i>$1</i>").replace(/_(.+?)_/g, "<i>$1</i>");
+  const out = []; let list = false, quote = [];
+  const flushQuote = () => { if (quote.length) { out.push("<blockquote>" + markdown(quote.join("\n")) + "</blockquote>"); quote = []; } };
+  for (const block of String(src).split(/\n{2,}/)) {
+    const lines = block.split("\n");
+    if (lines.every(l => /^>/.test(l))) { quote.push(lines.map(l => l.replace(/^> ?/, "")).join("\n"), ""); continue; }
+    flushQuote();
+    if (lines.every(l => /^\s*[-*] /.test(l))) { out.push("<ul>" + lines.map(l => "<li>" + inline(l.replace(/^\s*[-*] /, "")) + "</li>").join("") + "</ul>"); continue; }
+    const hm = block.match(/^(#{1,4}) (.*)$/);
+    if (hm && lines.length === 1) { out.push(`<h${hm[1].length + 2}>${inline(hm[2])}</h${hm[1].length + 2}>`); continue; }
+    out.push("<p>" + lines.map(inline).join("<br>") + "</p>");
+  }
+  flushQuote();
+  return out.join("");
+}
+
+// ------------------------------------------------------------------------------------------- app lifetime
+function startHeartbeat() {
+  const beat = async () => {
+    try { const r = await fetch("/api/ping", {cache: "no-store"}); if (!r.ok) throw 0; }
+    catch (_) { stopped("The editor isn't running any more. Start it again to keep editing."); }
+  };
+  beat(); setInterval(beat, 10000);
+  window.addEventListener("pagehide", () => navigator.sendBeacon("/api/bye", "{}"));
+}
+function stopped(why) {
+  $("#stoppedWhy").textContent = why; $("#stopped").classList.add("on");
+}
+async function quit() {
+  if (S.cur && S.cur.dirty && !confirm("You have unsaved changes. Quit anyway?")) return;
+  if (S.cur) S.cur.dirty = false;
+  try { await fetch("/api/quit", {method: "POST", body: "{}"}); } catch (_) {}
+  stopped("You can close this window.");
+  setTimeout(() => window.close(), 300);
+}
+
+function rawWidget(path, value) {
+  const ta = h("textarea", {class: "mono", rows: 3, oninput: e => {
+    const txt = e.target.value.trim();
+    if (txt === "") { e.target.classList.remove("bad"); return setAt(path, undefined); }
+    try { setAt(path, JSON.parse(txt)); e.target.classList.remove("bad"); } catch (_) { e.target.classList.add("bad"); }
+  }});
+  ta.value = value === undefined ? "" : JSON.stringify(value, null, 2);
+  return ta;
+}
+
+init().catch(e => { document.body.append(h("pre", {class: "msg bad"}, "Could not start: " + e.message)); });
+</script>
+</body>
+</html>

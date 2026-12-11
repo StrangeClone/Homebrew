@@ -1,0 +1,4 @@
+{
+  "description": "Elerin-only data. Files here add to or override core/data by id; 'remove' hides core entries in this setting.",
+  "remove": {}
+}

@@ -1,0 +1,116 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://homebrew.local/schemas/mechanic.schema.json",
+  "title": "Mechanic",
+  "description": "One formula or resolution procedure, stored once and referenced by id everywhere else.",
+  "type": "object",
+  "required": [
+    "id",
+    "name",
+    "summary",
+    "status",
+    "sources"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "$ref": "common.schema.json#/$defs/id"
+    },
+    "name": {
+      "type": "string"
+    },
+    "summary": {
+      "$ref": "common.schema.json#/$defs/summary"
+    },
+    "kind": {
+      "enum": [
+        "formula",
+        "check",
+        "procedure"
+      ],
+      "default": "formula"
+    },
+    "formula": {
+      "$ref": "common.schema.json#/$defs/expression"
+    },
+    "roll": {
+      "$ref": "common.schema.json#/$defs/dice",
+      "description": "For checks: the die rolled before adding the formula."
+    },
+    "compare": {
+      "enum": [
+        ">=",
+        ">"
+      ],
+      "description": "For checks: how the total is compared to the DC."
+    },
+    "inputs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "steps": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "For procedures: ordered steps, each naming mechanics by id."
+    },
+    "status": {
+      "$ref": "common.schema.json#/$defs/status"
+    },
+    "alternatives": {
+      "type": "array",
+      "description": "Competing readings when status is conflict.",
+      "items": {
+        "type": "object",
+        "required": [
+          "source"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "formula": {
+            "$ref": "common.schema.json#/$defs/expression"
+          },
+          "compare": {
+            "enum": [
+              ">=",
+              ">"
+            ]
+          },
+          "note": {
+            "type": "string"
+          },
+          "source": {
+            "$ref": "common.schema.json#/$defs/source"
+          }
+        }
+      }
+    },
+    "open_question": {
+      "type": "string"
+    },
+    "tags": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "sources": {
+      "$ref": "common.schema.json#/$defs/sources"
+    }
+  }
+}

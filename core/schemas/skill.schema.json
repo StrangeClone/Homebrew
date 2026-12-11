@@ -1,0 +1,87 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://homebrew.local/schemas/skill.schema.json",
+  "title": "Skill",
+  "type": "object",
+  "required": [
+    "id",
+    "name",
+    "category",
+    "ability",
+    "level0_allowed"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "$ref": "common.schema.json#/$defs/id"
+    },
+    "name": {
+      "type": "string"
+    },
+    "category": {
+      "enum": [
+        "military",
+        "knowledge",
+        "crafting",
+        "magic",
+        "performance",
+        "misc",
+        "special"
+      ]
+    },
+    "ability": {
+      "$ref": "common.schema.json#/$defs/id",
+      "description": "Linked ability id. Advanced Skills can use ability_weights instead."
+    },
+    "ability_weights": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "number"
+      },
+      "description": "Advanced Skill System hook: {ability_id: weight}."
+    },
+    "level0_allowed": {
+      "type": "boolean"
+    },
+    "starts_at": {
+      "type": "integer",
+      "minimum": 0,
+      "default": 0
+    },
+    "family": {
+      "$ref": "common.schema.json#/$defs/id",
+      "description": "Set on instances: knowledge.history has family knowledge."
+    },
+    "instanced": {
+      "type": "boolean",
+      "default": false,
+      "description": "True on family entries that only exist as instances (Knowledge, Magic, Melee fight...)."
+    },
+    "examples": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "aliases": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Names seen in existing files that should resolve to this id."
+    },
+    "uses": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Resistance or derived uses, e.g. resist.poison, derived.hp_max."
+    },
+    "summary": {
+      "$ref": "common.schema.json#/$defs/summary"
+    },
+    "source": {
+      "$ref": "common.schema.json#/$defs/source"
+    }
+  }
+}

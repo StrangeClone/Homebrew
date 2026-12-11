@@ -1,0 +1,83 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://homebrew.local/schemas/calendar.schema.json",
+  "title": "Calendar",
+  "description": "settings/<setting>/<setting>.calendar.json, read by homebrew_rules.Calendar and the calendar MCP server. Month and weekday names must match the keys of month_len, lunar_cyc and lunar_shf.",
+  "type": "object",
+  "required": [
+    "months",
+    "month_len",
+    "weekdays"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "year_len": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Days in a year: the sum of month_len."
+    },
+    "n_months": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Number of months."
+    },
+    "months": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "minItems": 1,
+      "description": "Month names in order."
+    },
+    "month_len": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "integer",
+        "minimum": 1
+      },
+      "description": "Days in each month, by month name."
+    },
+    "week_len": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "weekdays": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "minItems": 1,
+      "description": "Weekday names in order."
+    },
+    "n_moons": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "moons": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "lunar_cyc": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "integer",
+        "minimum": 1
+      },
+      "description": "Length of each moon's cycle in days, by moon name."
+    },
+    "lunar_shf": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "integer"
+      },
+      "description": "Phase shift of each moon in days, by moon name."
+    },
+    "first_day": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Index in weekdays of the first day of year 0."
+    }
+  }
+}

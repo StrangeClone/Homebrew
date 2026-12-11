@@ -1,0 +1,38 @@
+{
+  "id": "bandit",
+  "name": "Bandit",
+  "kind": "template",
+  "species": "human",
+  "abilities": {
+    "strength": 12,
+    "dexterity": 11,
+    "constitution": 12,
+    "intelligence": 9,
+    "wisdom": 10,
+    "charisma": 8
+  },
+  "skills": {
+    "melee_fight.maces": 2,
+    "stealth": 1,
+    "perception": 1,
+    "vitality": 1
+  },
+  "items": [
+    {
+      "id": "mace",
+      "name": "Mace",
+      "equipped": true
+    },
+    {
+      "id": "leather_armor",
+      "name": "Leather armor",
+      "equipped": true
+    },
+    {
+      "name": "Sack"
+    }
+  ],
+  "bio": {
+    "description": "A highway robber or brigand operating on trade routes."
+  }
+}

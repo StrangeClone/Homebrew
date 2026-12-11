@@ -1,0 +1,28 @@
+[
+  {
+    "id": "shield",
+    "name": "Shield",
+    "school": "abjuration",
+    "level": 1,
+    "mp": 6,
+    "casting_time": {
+      "unit": "reaction",
+      "trigger": "when attacked"
+    },
+    "range": {
+      "kind": "self"
+    },
+    "targets": "self",
+    "duration": {
+      "unit": "until_next_turn"
+    },
+    "modifiers": [
+      {
+        "hook": "ac",
+        "add": "5"
+      }
+    ],
+    "summary": "Reaction: +5 AC against one attack that would hit.",
+    "effect": "An invisible barrier of magical force appears and protects the caster until the start of their next turn. The caster's Armor Class increases by 5 against one attack that would hit them, potentially causing the attack to miss."
+  }
+]

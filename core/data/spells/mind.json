@@ -1,0 +1,98 @@
+[
+  {
+    "id": "charme",
+    "name": "Charme",
+    "school": "mind",
+    "level": 1,
+    "mp": 10,
+    "casting_time": {
+      "unit": "action"
+    },
+    "range": {
+      "kind": "distance",
+      "meters": 15
+    },
+    "targets": "one_creature",
+    "duration": {
+      "value": 1,
+      "unit": "hour"
+    },
+    "save": {
+      "skill": "willpower",
+      "dc": "caster_roll",
+      "on_success": "negates"
+    },
+    "applies": [
+      "charmed"
+    ],
+    "summary": "Willpower or charmed for 1 hour.",
+    "effect": "the target has to succeed a check on Willpower or be charmed by the caster for an hour, considering the caster as a friend."
+  },
+  {
+    "id": "fear",
+    "name": "Fear",
+    "school": "mind",
+    "level": 1,
+    "mp": 8,
+    "casting_time": {
+      "unit": "action"
+    },
+    "range": {
+      "kind": "distance",
+      "meters": 15
+    },
+    "targets": "one_creature",
+    "duration": {
+      "value": 1,
+      "unit": "minute"
+    },
+    "save": {
+      "skill": "willpower",
+      "dc": "caster_roll",
+      "on_success": "negates",
+      "repeat": "end_of_turn"
+    },
+    "applies": [
+      "frightened"
+    ],
+    "summary": "Willpower or frightened for 1 min; repeat check each turn.",
+    "effect": "The target must succeed a check on Willpower or become frightened of the caster for 1 minute. While frightened, the target must use its movement to flee from the caster by the safest route available. At the end of each of its turns, the target can repeat the Willpower check to end the effect."
+  },
+  {
+    "id": "sleep",
+    "name": "Sleep",
+    "school": "mind",
+    "level": 2,
+    "mp": 12,
+    "casting_time": {
+      "unit": "action"
+    },
+    "range": {
+      "kind": "distance",
+      "meters": 20
+    },
+    "area": {
+      "shape": "radius",
+      "meters": 6,
+      "origin": "point"
+    },
+    "targets": "creatures_in_area",
+    "duration": {
+      "value": 1,
+      "unit": "minute"
+    },
+    "save": {
+      "skill": "willpower",
+      "dc": "caster_roll",
+      "on_success": "negates"
+    },
+    "applies": [
+      "asleep"
+    ],
+    "tags": [
+      "hp_pool:5d8"
+    ],
+    "summary": "6 m radius, 5d8 HP worth of creatures, Willpower or asleep 1 min.",
+    "effect": "Creatures in a 6 meter radius centered on a point within range fall unconscious for 1 minute. Roll 5d8 - the total represents how many HP worth of creatures are affected, starting with the creature that has the lowest current HP. Each affected creature must succeed a check on Willpower or fall asleep. Sleeping creatures wake if they take damage or if someone uses an action to shake them awake."
+  }
+]

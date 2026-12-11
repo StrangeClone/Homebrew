@@ -1,0 +1,484 @@
+[
+  {
+    "id": "acrobatics",
+    "name": "Acrobatics",
+    "category": "misc",
+    "ability": "dexterity",
+    "level0_allowed": false,
+    "summary": "Backflips, balance, tumbling.",
+    "source": {
+      "file": "rules/skills.md"
+    }
+  },
+  {
+    "id": "athletics",
+    "name": "Athletics",
+    "category": "misc",
+    "ability": "strength",
+    "level0_allowed": true,
+    "summary": "Jumping, running, climbing.",
+    "source": {
+      "file": "rules/skills.md"
+    }
+  },
+  {
+    "id": "bluff",
+    "name": "Bluff",
+    "category": "misc",
+    "ability": "charisma",
+    "level0_allowed": true,
+    "summary": "Lies and deception.",
+    "source": {
+      "file": "rules/skills.md"
+    }
+  },
+  {
+    "id": "diplomacy",
+    "name": "Diplomacy",
+    "category": "misc",
+    "ability": "charisma",
+    "level0_allowed": true,
+    "summary": "Convincing, negotiating.",
+    "source": {
+      "file": "rules/skills.md"
+    }
+  },
+  {
+    "id": "insight",
+    "name": "Insight",
+    "category": "misc",
+    "ability": "wisdom",
+    "level0_allowed": true,
+    "summary": "Reading true intentions, spotting lies and illusions.",
+    "source": {
+      "file": "rules/skills.md"
+    }
+  },
+  {
+    "id": "perception",
+    "name": "Perception",
+    "category": "misc",
+    "ability": "wisdom",
+    "level0_allowed": true,
+    "uses": [
+      "resist.area_effects"
+    ],
+    "summary": "Seeing and listening. Used to avoid area effects.",
+    "source": {
+      "file": "rules/skills.md"
+    }
+  },
+  {
+    "id": "stealth",
+    "name": "Stealth",
+    "category": "misc",
+    "ability": "dexterity",
+    "level0_allowed": true,
+    "summary": "Moving silently and hiding.",
+    "source": {
+      "file": "rules/skills.md"
+    }
+  },
+  {
+    "id": "vitality",
+    "name": "Vitality",
+    "category": "special",
+    "ability": "constitution",
+    "level0_allowed": true,
+    "starts_at": 1,
+    "uses": [
+      "derived.hp_max",
+      "resist.poison",
+      "resist.illness"
+    ],
+    "summary": "Determines HP; resists poison and illness.",
+    "source": {
+      "file": "rules/skills.md"
+    }
+  },
+  {
+    "id": "willpower",
+    "name": "Willpower",
+    "category": "special",
+    "ability": "wisdom",
+    "level0_allowed": true,
+    "uses": [
+      "derived.mp_max",
+      "resist.mind",
+      "resist.fear"
+    ],
+    "summary": "Determines MP; resists mind effects and fear.",
+    "source": {
+      "file": "rules/skills.md"
+    }
+  },
+  {
+    "id": "crafting",
+    "name": "Crafting",
+    "category": "crafting",
+    "ability": "dexterity",
+    "level0_allowed": false,
+    "instanced": true,
+    "examples": [
+      "weapons",
+      "armors",
+      "furniture",
+      "potions"
+    ],
+    "summary": "One instance per kind of object.",
+    "source": {
+      "file": "rules/skills.md"
+    }
+  },
+  {
+    "id": "knowledge",
+    "name": "Knowledge",
+    "category": "knowledge",
+    "ability": "intelligence",
+    "level0_allowed": false,
+    "instanced": true,
+    "examples": [
+      "biology",
+      "alchemy",
+      "engineering",
+      "history",
+      "magic_theory",
+      "maths",
+      "physics",
+      "philosophy_religion"
+    ],
+    "summary": "One instance per field.",
+    "source": {
+      "file": "rules/skills.md"
+    }
+  },
+  {
+    "id": "magic",
+    "name": "Magic",
+    "category": "magic",
+    "ability": "intelligence",
+    "level0_allowed": false,
+    "instanced": true,
+    "summary": "One instance per school; used to cast its spells.",
+    "source": {
+      "file": "rules/skills.md"
+    }
+  },
+  {
+    "id": "melee_fight",
+    "name": "Melee fight",
+    "category": "military",
+    "ability": "strength",
+    "level0_allowed": false,
+    "instanced": true,
+    "summary": "One instance per melee weapon kind.",
+    "source": {
+      "file": "rules/skills.md"
+    }
+  },
+  {
+    "id": "ranged_fight",
+    "name": "Ranged fight",
+    "category": "military",
+    "ability": "dexterity",
+    "level0_allowed": false,
+    "instanced": true,
+    "summary": "One instance per ranged weapon kind.",
+    "source": {
+      "file": "rules/skills.md"
+    }
+  },
+  {
+    "id": "performance",
+    "name": "Performance",
+    "category": "performance",
+    "ability": "charisma",
+    "level0_allowed": false,
+    "instanced": true,
+    "summary": "One instance per kind of entertainment.",
+    "source": {
+      "file": "rules/skills.md"
+    }
+  },
+  {
+    "id": "magic.abjuration",
+    "name": "Magic (Abjuration)",
+    "category": "magic",
+    "ability": "intelligence",
+    "level0_allowed": false,
+    "family": "magic",
+    "aliases": [
+      "Abjuration",
+      "Abjuration magic",
+      "Magic (abjuration)"
+    ],
+    "summary": "Casts abjuration spells.",
+    "source": {
+      "file": "rules/skills.md"
+    }
+  },
+  {
+    "id": "magic.alteration",
+    "name": "Magic (Alteration)",
+    "category": "magic",
+    "ability": "intelligence",
+    "level0_allowed": false,
+    "family": "magic",
+    "aliases": [
+      "Alteration",
+      "Alteration magic",
+      "Magic (alteration)",
+      "transmutation"
+    ],
+    "summary": "Casts alteration spells.",
+    "source": {
+      "file": "rules/skills.md"
+    }
+  },
+  {
+    "id": "magic.divination",
+    "name": "Magic (Divination)",
+    "category": "magic",
+    "ability": "intelligence",
+    "level0_allowed": false,
+    "family": "magic",
+    "aliases": [
+      "Divination",
+      "Divination magic",
+      "Magic (divination)"
+    ],
+    "summary": "Casts divination spells.",
+    "source": {
+      "file": "rules/skills.md"
+    }
+  },
+  {
+    "id": "magic.evocation",
+    "name": "Magic (Evocation)",
+    "category": "magic",
+    "ability": "intelligence",
+    "level0_allowed": false,
+    "family": "magic",
+    "aliases": [
+      "Evocation",
+      "Evocation magic",
+      "Magic (evocation)"
+    ],
+    "summary": "Casts evocation spells.",
+    "source": {
+      "file": "rules/skills.md"
+    }
+  },
+  {
+    "id": "magic.healing",
+    "name": "Magic (Healing)",
+    "category": "magic",
+    "ability": "intelligence",
+    "level0_allowed": false,
+    "family": "magic",
+    "aliases": [
+      "Healing",
+      "Healing magic",
+      "Magic (healing)"
+    ],
+    "summary": "Casts healing spells.",
+    "source": {
+      "file": "rules/skills.md"
+    }
+  },
+  {
+    "id": "magic.illusion",
+    "name": "Magic (Illusion)",
+    "category": "magic",
+    "ability": "intelligence",
+    "level0_allowed": false,
+    "family": "magic",
+    "aliases": [
+      "Illusion",
+      "Illusion magic",
+      "Magic (illusion)"
+    ],
+    "summary": "Casts illusion spells.",
+    "source": {
+      "file": "rules/skills.md"
+    }
+  },
+  {
+    "id": "magic.mind",
+    "name": "Magic (Mind)",
+    "category": "magic",
+    "ability": "intelligence",
+    "level0_allowed": false,
+    "family": "magic",
+    "aliases": [
+      "Magic (mind)",
+      "Mind",
+      "Mind magic",
+      "mind spells"
+    ],
+    "summary": "Casts mind spells.",
+    "source": {
+      "file": "rules/skills.md"
+    }
+  },
+  {
+    "id": "magic.necromancy",
+    "name": "Magic (Necromancy)",
+    "category": "magic",
+    "ability": "intelligence",
+    "level0_allowed": false,
+    "family": "magic",
+    "aliases": [
+      "Magic (necromancy)",
+      "Necromancy",
+      "Necromancy magic"
+    ],
+    "summary": "Casts necromancy spells.",
+    "source": {
+      "file": "rules/skills.md"
+    }
+  },
+  {
+    "id": "melee_fight.axes",
+    "name": "Melee fight (axes)",
+    "category": "military",
+    "ability": "strength",
+    "level0_allowed": false,
+    "family": "melee_fight",
+    "aliases": [
+      "Axe",
+      "Axes"
+    ],
+    "source": {
+      "file": "rules/skills.md"
+    }
+  },
+  {
+    "id": "melee_fight.maces",
+    "name": "Melee fight (maces)",
+    "category": "military",
+    "ability": "strength",
+    "level0_allowed": false,
+    "family": "melee_fight",
+    "aliases": [
+      "Mace",
+      "Maces",
+      "clubs"
+    ],
+    "source": {
+      "file": "rules/skills.md"
+    }
+  },
+  {
+    "id": "melee_fight.poles",
+    "name": "Melee fight (poles)",
+    "category": "military",
+    "ability": "strength",
+    "level0_allowed": false,
+    "family": "melee_fight",
+    "aliases": [
+      "Pole",
+      "Poles",
+      "Spear",
+      "Spears",
+      "pole arms",
+      "spears"
+    ],
+    "source": {
+      "file": "rules/skills.md"
+    }
+  },
+  {
+    "id": "melee_fight.swords",
+    "name": "Melee fight (swords)",
+    "category": "military",
+    "ability": "strength",
+    "level0_allowed": false,
+    "family": "melee_fight",
+    "aliases": [
+      "Blades",
+      "Sword",
+      "Swords",
+      "Swordsmanship",
+      "daggers",
+      "knife"
+    ],
+    "source": {
+      "file": "rules/skills.md"
+    }
+  },
+  {
+    "id": "ranged_fight.bows",
+    "name": "Ranged fight (bows)",
+    "category": "military",
+    "ability": "dexterity",
+    "level0_allowed": false,
+    "family": "ranged_fight",
+    "aliases": [
+      "Archery",
+      "Bow",
+      "Bows",
+      "archery"
+    ],
+    "source": {
+      "file": "rules/skills.md"
+    }
+  },
+  {
+    "id": "ranged_fight.crossbows",
+    "name": "Ranged fight (crossbows)",
+    "category": "military",
+    "ability": "dexterity",
+    "level0_allowed": false,
+    "family": "ranged_fight",
+    "aliases": [
+      "Crossbow",
+      "Crossbows"
+    ],
+    "source": {
+      "file": "rules/skills.md"
+    }
+  },
+  {
+    "id": "ranged_fight.firearms",
+    "name": "Ranged fight (firearms)",
+    "category": "military",
+    "ability": "dexterity",
+    "level0_allowed": false,
+    "family": "ranged_fight",
+    "aliases": [
+      "Firearm"
+    ],
+    "source": {
+      "file": "rules/skills.md"
+    }
+  },
+  {
+    "id": "performance.flute",
+    "name": "Performance (flute)",
+    "category": "performance",
+    "ability": "charisma",
+    "level0_allowed": false,
+    "family": "performance",
+    "aliases": [
+      "Performance (flute)"
+    ],
+    "source": {
+      "file": "settings/Elerin/data/creatures/kasaa.json"
+    }
+  },
+  {
+    "id": "knowledge.history",
+    "name": "Knowledge (history)",
+    "category": "knowledge",
+    "ability": "intelligence",
+    "level0_allowed": false,
+    "family": "knowledge",
+    "source": {
+      "file": "rules/skills.md"
+    },
+    "aliases": [
+      "History"
+    ]
+  }
+]

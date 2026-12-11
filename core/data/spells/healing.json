@@ -1,0 +1,24 @@
+[
+  {
+    "id": "cure",
+    "name": "Cure",
+    "school": "healing",
+    "level": 1,
+    "mp": 5,
+    "casting_time": {
+      "unit": "action"
+    },
+    "range": {
+      "kind": "touch"
+    },
+    "targets": "one_creature",
+    "duration": {
+      "unit": "instant"
+    },
+    "heal": {
+      "dice": "1d8"
+    },
+    "summary": "Touched creature regains 1d8 HP.",
+    "effect": "a creature the caster is touching receives 1d8 HP."
+  }
+]

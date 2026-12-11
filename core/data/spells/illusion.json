@@ -1,0 +1,95 @@
+[
+  {
+    "id": "phantom_sound",
+    "name": "Phantom Sound",
+    "school": "illusion",
+    "level": 0,
+    "mp": 2,
+    "casting_time": {
+      "unit": "action"
+    },
+    "range": {
+      "kind": "distance",
+      "meters": 30
+    },
+    "targets": "point",
+    "duration": {
+      "unit": "instant"
+    },
+    "save": {
+      "skill": "insight",
+      "dc": "caster_roll",
+      "on_success": "reveals"
+    },
+    "summary": "A faint sound at a point; Insight to know it's fake.",
+    "effect": "the caster creates a faint sound out of nowhere (any sound, a voice, a bump, a whisper) at a point within range. Everyone who hears it have to succeed a check on Insight to recognize it as fake."
+  },
+  {
+    "id": "disguise_self",
+    "name": "Disguise Self",
+    "school": "illusion",
+    "level": 1,
+    "mp": 8,
+    "casting_time": {
+      "unit": "action"
+    },
+    "range": {
+      "kind": "self"
+    },
+    "targets": "self",
+    "duration": {
+      "value": 1,
+      "unit": "hour"
+    },
+    "save": {
+      "skill": "insight",
+      "dc": "caster_roll",
+      "on_success": "reveals"
+    },
+    "summary": "Look like another humanoid for 1 hour; Insight to see through.",
+    "effect": "The caster alters their appearance for up to 1 hour. This illusion can change the caster's clothing, armor, face, hair, height (by up to 30 cm), and body type to appear as any humanoid creature of similar build. The illusion does not hold up to physical inspection - touching the caster reveals the texture doesn't match the appearance. Any creature that interacts with or closely observes the caster can make a check on Insight to recognize the disguise as an illusion. The spell ends early if the caster dismisses it or takes damage."
+  },
+  {
+    "id": "mirror_image",
+    "name": "Mirror Image",
+    "school": "illusion",
+    "level": 1,
+    "mp": 10,
+    "casting_time": {
+      "unit": "action"
+    },
+    "range": {
+      "kind": "self"
+    },
+    "targets": "self",
+    "duration": {
+      "value": 1,
+      "unit": "minute"
+    },
+    "summary": "Three duplicates for 1 min; attacks hit caster only on d4 = 1.",
+    "effect": "Three illusory duplicates of the caster appear in the caster's space for 1 minute. When a creature attacks the caster, roll a d4 to determine if the attack hits the caster (1) or a duplicate (2-4). A duplicate is destroyed when hit. The spell ends when all duplicates are destroyed or after 1 minute."
+  },
+  {
+    "id": "invisibility",
+    "name": "Invisibility",
+    "school": "illusion",
+    "level": 2,
+    "mp": 12,
+    "casting_time": {
+      "unit": "action"
+    },
+    "range": {
+      "kind": "touch"
+    },
+    "targets": "one_creature",
+    "duration": {
+      "value": 10,
+      "unit": "minute"
+    },
+    "applies": [
+      "invisible"
+    ],
+    "summary": "Touched creature invisible up to 10 min; ends on attack or spell.",
+    "effect": "A creature the caster touches becomes invisible for up to 10 minutes. Anything the target is wearing or carrying is also invisible. The spell ends early if the target attacks, casts a spell, or the caster dismisses it. While invisible, the target has advantage on Stealth checks (roll twice and take the higher result)."
+  }
+]

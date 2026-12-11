@@ -1,0 +1,38 @@
+[
+  {
+    "id": "strength",
+    "name": "Strength",
+    "abbr": "STR",
+    "summary": "Physical strength."
+  },
+  {
+    "id": "dexterity",
+    "name": "Dexterity",
+    "abbr": "DEX",
+    "summary": "Speed, agility, reflexes. Adds to AC."
+  },
+  {
+    "id": "constitution",
+    "name": "Constitution",
+    "abbr": "CON",
+    "summary": "Endurance, resistance. Scales HP."
+  },
+  {
+    "id": "intelligence",
+    "name": "Intelligence",
+    "abbr": "INT",
+    "summary": "Knowledge, logic, memory. Gates spell learning."
+  },
+  {
+    "id": "wisdom",
+    "name": "Wisdom",
+    "abbr": "WIS",
+    "summary": "Intuition, perception. Scales MP."
+  },
+  {
+    "id": "charisma",
+    "name": "Charisma",
+    "abbr": "CHA",
+    "summary": "Social skills, personality."
+  }
+]

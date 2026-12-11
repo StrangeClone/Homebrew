@@ -1,0 +1,92 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://homebrew.local/schemas/campaign.schema.json",
+  "title": "Campaign configuration",
+  "description": "Which setting and packages are active. The engine loads core data, then each package in order, then house_rules (an inline package with the same override shape).",
+  "type": "object",
+  "required": [
+    "id",
+    "setting"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "$ref": "common.schema.json#/$defs/id"
+    },
+    "name": {
+      "type": "string"
+    },
+    "setting": {
+      "type": "string"
+    },
+    "packages": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "$ref": "common.schema.json#/$defs/id"
+          },
+          "options": {
+            "type": "object"
+          }
+        }
+      }
+    },
+    "house_rules": {
+      "type": "object",
+      "description": "Same shape as a package's overrides/adds."
+    },
+    "party": {
+      "type": "array",
+      "items": {
+        "$ref": "common.schema.json#/$defs/id"
+      }
+    },
+    "seed": {
+      "type": "integer",
+      "description": "RNG seed; with roll_counter makes every roll reproducible."
+    },
+    "roll_counter": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "clock": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "year",
+        "month",
+        "day",
+        "minute"
+      ],
+      "properties": {
+        "year": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "month": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "day": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "minute": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "description": "In-game date; minute is minutes since midnight."
+    },
+    "event_counter": {
+      "type": "integer",
+      "minimum": 0
+    }
+  }
+}

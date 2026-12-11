@@ -1,0 +1,10 @@
+{
+  "id": "human",
+  "name": "Human",
+  "ability_bonus_choice": {
+    "count": 2,
+    "amount": 2
+  },
+  "summary": "+2 to two abilities of choice.",
+  "lore_ref": "rules/creatures.md"
+}

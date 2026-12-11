@@ -1,0 +1,15 @@
+{
+  "id": "third_era",
+  "name": "The Third Era",
+  "order": 3,
+  "summary": "The Abyssal Gates open: the First War of the Worlds, Necromancy and Healing arrive.",
+  "description": "The third Era starts with the opening of the Abyssal Gates, roughly five thousands years ago. Fiends emerged, opening gates from their hellish Planes, and waged war on Elerin. The Fisnap Empire, already damaged and weakened by various unrelated crises, met its end during the first attacks. The Nakan communities had to step out of their isolation and use their magical power to fight the invaders, and had to call for help from the Upper planes. The inhabitants of the Celestial planes answered to the call and provided aid. In this period two new magic Winds started blowing on Elerin: the Necromancy, brought by the fiends, and the Healing, brought by the Celestial as responce. During the first seven centuries of this Era the people of Elerin and their allies at fought against the planar invaders, in what was later called the First War of the Worlds, until the Abyssal Gates were closed. Various other less destructive wars against the fiends were fought, after that, since they had acquired followers among the mortals, who opened other Gates. Fiendish empires, dominated by Demons or Necromancers, appeared around such Gates, and war was waged against them by other Empires of Elerin.",
+  "start": {
+    "years_ago": 5000,
+    "text": "Roughly five thousand years ago"
+  },
+  "end": {
+    "years_ago": 3000,
+    "text": "Roughly three thousand years ago"
+  }
+}

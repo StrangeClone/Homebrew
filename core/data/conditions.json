@@ -1,0 +1,107 @@
+[
+  {
+    "id": "charmed",
+    "name": "Charmed",
+    "status": "draft",
+    "summary": "Treats the charmer as a friend.",
+    "source": {
+      "file": "rules/spells/mind.json",
+      "section": "Charme"
+    }
+  },
+  {
+    "id": "frightened",
+    "name": "Frightened",
+    "status": "draft",
+    "summary": "Must use movement to flee the source by the safest route.",
+    "source": {
+      "file": "rules/spells/mind.json",
+      "section": "Fear"
+    }
+  },
+  {
+    "id": "asleep",
+    "name": "Asleep",
+    "status": "draft",
+    "summary": "Unconscious; wakes on damage or when shaken awake (an action).",
+    "ends_on": [
+      "takes_damage",
+      "shaken_awake"
+    ],
+    "source": {
+      "file": "rules/spells/mind.json",
+      "section": "Sleep"
+    },
+    "prevents_actions": true
+  },
+  {
+    "id": "invisible",
+    "name": "Invisible",
+    "status": "draft",
+    "summary": "Unseen; advantage on Stealth. Ends on attacking or casting.",
+    "modifiers": [
+      {
+        "hook": "check.total",
+        "when": [
+          "skill:stealth"
+        ],
+        "advantage": true
+      }
+    ],
+    "ends_on": [
+      "attacks",
+      "casts_spell"
+    ],
+    "source": {
+      "file": "rules/spells/illusion.json",
+      "section": "Invisibility"
+    }
+  },
+  {
+    "id": "unaware",
+    "name": "Unaware",
+    "status": "draft",
+    "summary": "Has not noticed the attacker. Enables Sneak Attack.",
+    "source": {
+      "file": "rules/techniques/sneak_attack.md"
+    }
+  },
+  {
+    "id": "unconscious",
+    "name": "Unconscious",
+    "status": "canonical",
+    "summary": "Cannot act or move; unaware of its surroundings.",
+    "ends_on": [
+      "healed_above_zero"
+    ],
+    "source": {
+      "file": "project thread",
+      "section": "Joe, 2026-12-09"
+    },
+    "prevents_actions": true
+  },
+  {
+    "id": "dying",
+    "name": "Dying",
+    "status": "canonical",
+    "summary": "At 0 HP or less. Dies at negative HP equal to CON.",
+    "ends_on": [
+      "healed_above_zero"
+    ],
+    "source": {
+      "file": "project thread",
+      "section": "Joe, 2026-12-09"
+    }
+  },
+  {
+    "id": "dead",
+    "name": "Dead",
+    "status": "canonical",
+    "summary": "HP at or below minus CON.",
+    "source": {
+      "file": "project thread",
+      "section": "Joe, 2026-12-09"
+    },
+    "prevents_actions": true
+  }
+]

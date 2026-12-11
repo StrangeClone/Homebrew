@@ -1,0 +1,48 @@
+{
+  "id": "nak",
+  "name": "Nak",
+  "group": "nakan",
+  "ability_bonuses": {
+    "intelligence": 8,
+    "wisdom": 5
+  },
+  "senses": [
+    "360-degree vision",
+    "darkvision"
+  ],
+  "languages": [],
+  "lifespan": {
+    "text": "After hatching from the egg, a Nak can take between 50 and 100 years to reach maturity. They experience no aging, nor death of old age."
+  },
+  "summary": "Immortal four-armed telepaths, last survivors of the Nakar Empire; +8 INT, +5 WIS.",
+  "description": "The Naks are a specie of highly intelligent immortal beings. They were once the most powerful specie under all points of view: their empire, then Nakan empire, covered the whole planet and had conquered all its species, possessed divine-level magic able to surpass the magic of many gods. Since their empire fell, the few survirors of the Naks has lived in small communities, hidden in remote areas in the wilderness or around the ancient ruins of their cities. Lone Naks are a rare sight, especially if far away from their communities.\n\nEvery Nak has genius-level intelligence, an eidetic memory and a great talent for magic arts. Their appearance is a rare sight among the mortal civilations, where they are seen with a mix a fear and deep respect.",
+  "appearance": "Their anatomy is something different from anything that exists on Elerin. Their bodies have a unique quadrilateral symmetry: they have four segmented legs, which supposedly once were used by their specie for deambulation, but are now atrophied, since Nak are able to float in the air thanks to their telekinetics abilities; they have four arms, terminating in hands with eight fingers, which are also able to absorb water. Their torso contains a single heart, four lungs but no digestive system since they're able to produce nutrients by photosynthesis through their skin, which is of a pale green color. To be able to perform photosyntesis at full efficiency, they don't wear any clothes. Their head has four eyes, one for each side, allowing a 360 degrees vision. They have no mouth since they communicate telepathically. They are complete ermaphrodites, reproducing by themselves: a Nak can decide to lay an egg, which hatches in five years.",
+  "culture": "The Nakan culture is misterious from the mortals' point of view. Their philosofy reaches levels of abstraction unimaginable for most mortals, their thoughts too complex to be followed unless they make an effort to simplify things. Most Naks live in small communities in wild and remote areas, living a simple and peaceful life in meditation and study. Lone Naks are usually young individuals that want to make experience of the world or renegades that where exiled for some crime. The latter, especially, can be dangerous and are usually hunted down by their own kind if they grow violent against mortals. Most Naks consider the ancient arrogance of their fallen empire as something to forget about.",
+  "language_notes": "The Naks have no mouth and do not communicate with sounds, only with telepathy, with other species or their own kind. Anciently, their Empire used to write down magical glyphs when they needed to preserve knowledge. Such glyphs were wrote by a (relatively) simple spell on a surface, and required a *Magic Reading* spell to be read. Each glyph encodes a single concept, and different glyphs are connected by other glyphs stating the relationships between the concepts. Since their thoughts are really complex to follow for mortals, mortals trying to read such glyphs with magic usually experience serious difficulties to follow the multiple, entangled chains of thoughts typical of Nakan writing.",
+  "traits": [
+    {
+      "name": "Ability bonuses",
+      "text": "Intelligence +8, Wisdom +5"
+    },
+    {
+      "name": "Eidetic memory",
+      "text": "A Nak never forgets anything, remembers every detail of every moment of their immortal lifespan"
+    },
+    {
+      "name": "Natural telekinesis",
+      "text": "A Nak moves by floating in the air"
+    },
+    {
+      "name": "Photosynthetic skin",
+      "text": "A Nak is able to get energy from light. 8 hours of clear light provides a Nak enough nutrients to survive."
+    },
+    {
+      "name": "Quadruple vision",
+      "text": "A Nak has a 360 degrees vision and is able to see in the dark"
+    },
+    {
+      "name": "Telepathic being",
+      "text": "A Nak does not speak any language, communicates by casting"
+    }
+  ]
+}

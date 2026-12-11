@@ -1,0 +1,32 @@
+{
+  "id": "advanced_skills",
+  "name": "Advanced Skill System",
+  "version": "0.1",
+  "status": "in_development",
+  "needs_engine": true,
+  "summary": "Skills may depend on several abilities by weight, and may set minimum ability scores to learn or use them.",
+  "source": {
+    "file": "rules/expansions/advanced_skill_system/Advanced Skill System.md"
+  },
+  "overrides": {
+    "mechanics": [
+      {
+        "id": "skill_check",
+        "formula": "roll + level + round(weighted_mod)",
+        "summary": "d20 + level + sum(ability mod x weight), rounded; succeeds if total >= DC."
+      }
+    ],
+    "skills": [
+      {
+        "id": "crafting",
+        "ability_weights": {
+          "dexterity": 0.5,
+          "intelligence": 0.5
+        }
+      }
+    ]
+  },
+  "open_questions": [
+    "Where do minimum ability thresholds live: a requires predicate on the skill (proposed)?"
+  ]
+}

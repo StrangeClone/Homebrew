@@ -1,0 +1,122 @@
+{
+  "id": "advanced_health",
+  "name": "Advanced Health System",
+  "version": "0.1",
+  "status": "in_development",
+  "needs_engine": true,
+  "start_only": true,
+  "summary": "Replaces global HP with a body-part tree. Part damage lowers abilities; XP trains part quality instead of abilities.",
+  "source": {
+    "file": "rules/expansions/advanced_health_system/Advanced Health System.md"
+  },
+  "removes": {
+    "mechanics": [
+      "hp_max",
+      "ability_xp_cost"
+    ]
+  },
+  "adds": {
+    "mechanics": [
+      {
+        "id": "part_hp_max",
+        "name": "Body part max HP",
+        "kind": "formula",
+        "summary": "Part HP = base HP x quality x Vitality level.",
+        "formula": "base_hp * quality * vitality",
+        "status": "canonical",
+        "sources": [
+          {
+            "file": "rules/expansions/advanced_health_system/Advanced Health System.md"
+          }
+        ]
+      },
+      {
+        "id": "ability_from_parts",
+        "name": "Ability from body parts",
+        "kind": "formula",
+        "summary": "Ability = sum over parts of quality x (current HP / max HP) x contribution, rounded.",
+        "formula": "round(sum_part_contributions)",
+        "status": "canonical",
+        "sources": [
+          {
+            "file": "rules/expansions/advanced_health_system/Advanced Health System.md"
+          }
+        ]
+      },
+      {
+        "id": "part_quality_xp_cost",
+        "name": "Part training cost",
+        "kind": "formula",
+        "summary": "+0.1 quality costs 20 x new quality x sum of the part's contributions.",
+        "formula": "20 * new_quality * contribution_sum",
+        "status": "canonical",
+        "sources": [
+          {
+            "file": "rules/expansions/advanced_health_system/Advanced Health System.md"
+          }
+        ]
+      },
+      {
+        "id": "hit_location",
+        "name": "Hit location",
+        "kind": "procedure",
+        "summary": "Walk the body tree by coverage weights to pick the part hit; overflow damage moves up to the parent.",
+        "steps": [
+          "Start at root.",
+          "Sample among children (parent_coverage) and self (coverage).",
+          "Apply damage; on destruction pass the excess to the parent and resample."
+        ],
+        "status": "canonical",
+        "sources": [
+          {
+            "file": "rules/expansions/advanced_health_system/Advanced Health System.md",
+            "section": "Hit assignment"
+          }
+        ]
+      }
+    ]
+  },
+  "schema_extensions": {
+    "creature": {
+      "type": "object",
+      "required": [
+        "body_template"
+      ],
+      "properties": {
+        "body_template": {
+          "type": "string",
+          "description": "Species body template file"
+        },
+        "qualities": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "number",
+            "minimum": 0
+          }
+        }
+      }
+    },
+    "creature_state": {
+      "type": "object",
+      "properties": {
+        "part_hp": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "number",
+            "minimum": 0
+          }
+        },
+        "destroyed": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  },
+  "open_questions": [
+    "example_template.json uses Physique/Agility/Mind/Soul: does it require advanced_abilities, or should the core template use the six abilities?",
+    "Which parts are vital (heart, brain, lungs) in the template format?"
+  ]
+}

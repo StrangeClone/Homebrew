@@ -1,0 +1,82 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://homebrew.local/schemas/setting_data.schema.json",
+  "title": "Setting data (settings/<setting>/data/setting.json)",
+  "description": "Removals of core entries for one setting. Additions and overrides are made by placing files with the same layout as core/data in settings/<setting>/data.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "description": {
+      "type": "string"
+    },
+    "remove": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "abilities": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Ids or names of core abilities to hide in this setting."
+        },
+        "mechanics": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Ids or names of core mechanics to hide in this setting."
+        },
+        "skills": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Ids or names of core skills to hide in this setting."
+        },
+        "conditions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Ids or names of core conditions to hide in this setting."
+        },
+        "techniques": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Ids or names of core techniques to hide in this setting."
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Ids or names of core items to hide in this setting."
+        },
+        "species": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Ids or names of core species to hide in this setting."
+        },
+        "creatures": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Ids or names of core creatures to hide in this setting."
+        },
+        "spells": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Ids or names of core spells to hide in this setting."
+        }
+      }
+    }
+  }
+}

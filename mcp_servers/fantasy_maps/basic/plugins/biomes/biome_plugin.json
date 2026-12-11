@@ -1,0 +1,103 @@
+{
+  "name": "biomes",
+  "biomes": {
+    "DEEP_OCEAN": 0,
+    "OCEAN": 1,
+    "TROPICAL_RAINFOREST": 2,
+    "TROPICAL_SEASONAL_FOREST": 3,
+    "TROPICAL_SAVANNA": 4,
+    "HOT_DESERT": 5,
+    "SUBTROPICAL_SHRUBLAND": 6,
+    "TEMPERATE_RAINFOREST": 7,
+    "TEMPERATE_DECIDUOUS_FOREST": 8,
+    "TEMPERATE_GRASSLAND": 9,
+    "COLD_DESERT": 10,
+    "BOREAL_FOREST": 11,
+    "TUNDRA": 12,
+    "ICE_CAP": 13,
+    "ALPINE": 14,
+    "WETLAND": 15
+  },
+  "colours": {
+    "DEEP_OCEAN": [
+      0,
+      20,
+      80
+    ],
+    "OCEAN": [
+      0,
+      80,
+      160
+    ],
+    "TROPICAL_RAINFOREST": [
+      10,
+      120,
+      30
+    ],
+    "TROPICAL_SEASONAL_FOREST": [
+      50,
+      140,
+      50
+    ],
+    "TROPICAL_SAVANNA": [
+      180,
+      180,
+      50
+    ],
+    "HOT_DESERT": [
+      230,
+      210,
+      130
+    ],
+    "SUBTROPICAL_SHRUBLAND": [
+      160,
+      190,
+      90
+    ],
+    "TEMPERATE_RAINFOREST": [
+      30,
+      100,
+      60
+    ],
+    "TEMPERATE_DECIDUOUS_FOREST": [
+      70,
+      150,
+      60
+    ],
+    "TEMPERATE_GRASSLAND": [
+      140,
+      190,
+      80
+    ],
+    "COLD_DESERT": [
+      190,
+      175,
+      130
+    ],
+    "BOREAL_FOREST": [
+      50,
+      100,
+      80
+    ],
+    "TUNDRA": [
+      160,
+      175,
+      160
+    ],
+    "ICE_CAP": [
+      230,
+      240,
+      255
+    ],
+    "ALPINE": [
+      210,
+      205,
+      200
+    ],
+    "WETLAND": [
+      70,
+      130,
+      100
+    ]
+  }
+}

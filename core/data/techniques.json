@@ -1,0 +1,58 @@
+[
+  {
+    "id": "sneak_attack",
+    "name": "Sneak Attack",
+    "requires": {
+      "all": [
+        {
+          "skill": {
+            "id": "stealth",
+            "min": "rank"
+          }
+        },
+        {
+          "technique": {
+            "id": "sneak_attack",
+            "rank": "rank - 1"
+          }
+        }
+      ]
+    },
+    "cost_xp": "75 * rank",
+    "repeatable": "ranked",
+    "modifiers": [
+      {
+        "hook": "attack.damage",
+        "when": [
+          "target.unaware",
+          "weapon.tag:blade|ranged"
+        ],
+        "add": "{rank}d6"
+      }
+    ],
+    "summary": "Rank N: +Nd6 damage vs unaware targets with blade or ranged weapons. Needs Stealth N and rank N-1; costs 75 x N XP.",
+    "source": {
+      "file": "rules/techniques/sneak_attack.md"
+    }
+  },
+  {
+    "id": "extra_language",
+    "name": "Extra Language",
+    "requires": {
+      "ability": {
+        "id": "intelligence",
+        "min": 13
+      }
+    },
+    "cost_xp": 200,
+    "repeatable": "distinct",
+    "choice": "language",
+    "grants": [
+      "language:<choice>"
+    ],
+    "summary": "Learn one more language. Needs INT 13. 200 XP each time.",
+    "source": {
+      "file": "rules/techniques/extra_language.md"
+    }
+  }
+]

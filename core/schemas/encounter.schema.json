@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://homebrew.local/schemas/encounter.schema.json",
+  "title": "Encounter",
+  "type": "object",
+  "required": [
+    "combatants",
+    "round",
+    "turn"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "combatants": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "initiative"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "initiative": {
+            "type": "integer"
+          },
+          "tiebreak": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            }
+          }
+        }
+      }
+    },
+    "round": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "turn": {
+      "type": "integer",
+      "minimum": 0
+    }
+  }
+}

@@ -1,0 +1,121 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://homebrew.local/schemas/creature_state.schema.json",
+  "title": "Creature runtime state",
+  "description": "Mutable values during play. Written only by engine tools (attack, cast_spell, apply_damage, rest...).",
+  "type": "object",
+  "required": [
+    "creature",
+    "hp",
+    "mp"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "creature": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*(#[0-9]+)?$"
+    },
+    "hp": {
+      "type": "integer"
+    },
+    "mp": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "conditions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "$ref": "common.schema.json#/$defs/id"
+          },
+          "source": {
+            "type": "string"
+          },
+          "expires": {
+            "type": "string",
+            "description": "In-game timestamp from the calendar server, or round number."
+          },
+          "expires_round": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      }
+    },
+    "concentrating_on": {
+      "$ref": "common.schema.json#/$defs/id"
+    },
+    "location": {
+      "type": "string"
+    },
+    "resources": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "number"
+      },
+      "description": "Extra pools added by packages, e.g. {sp: 12} for horror_system."
+    },
+    "extensions": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "common.schema.json#/$defs/id"
+      },
+      "description": "Per-package runtime data, e.g. advanced_health body part HP."
+    },
+    "updated": {
+      "type": "string"
+    },
+    "ability_drain": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "common.schema.json#/$defs/id"
+      },
+      "additionalProperties": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "description": "Points drained from each ability; effective score = sheet - drain, floored at 0."
+    },
+    "inventory": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "item": {
+            "$ref": "common.schema.json#/$defs/id"
+          },
+          "name": {
+            "type": "string"
+          },
+          "qty": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "equipped": {
+            "type": "boolean"
+          },
+          "note": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "coins": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "integer",
+        "minimum": 0
+      }
+    }
+  }
+}

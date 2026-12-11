@@ -1,0 +1,84 @@
+{
+  "id": "horror_system",
+  "name": "Horror System",
+  "version": "0.1",
+  "status": "in_development",
+  "summary": "Adds Shock Points (HP formula with Willpower) and Horror attacks resisted with Willpower.",
+  "source": {
+    "file": "rules/expansions/horror_system/horror_system.md"
+  },
+  "adds": {
+    "mechanics": [
+      {
+        "id": "sp_max",
+        "name": "Maximum Shock Points",
+        "kind": "formula",
+        "summary": "SP = (8 + WIS mod) x Willpower level.",
+        "formula": "(8 + mod(wisdom)) * willpower",
+        "inputs": [
+          {
+            "name": "wisdom"
+          },
+          {
+            "name": "willpower"
+          }
+        ],
+        "status": "canonical",
+        "sources": [
+          {
+            "file": "rules/expansions/horror_system/horror_system.md"
+          },
+          {
+            "file": "project thread",
+            "section": "Joe, 2026-12-09"
+          }
+        ]
+      },
+      {
+        "id": "horror",
+        "name": "Horror attack",
+        "kind": "procedure",
+        "summary": "Target rolls Willpower vs the horror's DC; on failure loses the horror's SP damage. At 0 SP the creature is removed.",
+        "steps": [
+          "skill_check('willpower', dc = horror.dc)",
+          "On failure: resources.sp -= roll(horror.damage)",
+          "If sp <= 0: creature is removed from play."
+        ],
+        "status": "canonical",
+        "sources": [
+          {
+            "file": "rules/expansions/horror_system/horror_system.md"
+          }
+        ]
+      }
+    ],
+    "resources": [
+      {
+        "id": "sp",
+        "name": "Shock Points",
+        "max": "sp_max",
+        "at_zero": "removed"
+      }
+    ]
+  },
+  "compat": [
+    {
+      "with": "advanced_health",
+      "status": "undefined",
+      "note": "The compatibility section stops mid-sentence ('transform the')."
+    }
+  ],
+  "overrides": {
+    "skills": [
+      {
+        "id": "willpower",
+        "starts_at": 1,
+        "summary": "Starts at level 1 with this package (so every creature has SP). Determines MP and SP; resists mind effects, fear and horror."
+      }
+    ]
+  },
+  "notes": "Willpower 1 also gives every creature some MP. That does not let anyone cast: cast_spell still needs the school's magic skill and a learned spell. SP refill on a long rest (Joe, 2026-12-09).",
+  "open_questions": [
+    "Is 'removed' death, madness, or fleeing?"
+  ]
+}

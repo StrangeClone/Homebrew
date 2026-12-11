@@ -1,0 +1,197 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://homebrew.local/schemas/creature.schema.json",
+  "title": "Creature sheet",
+  "description": "Static sheet for PCs, NPCs and templates. Holds only what was bought or chosen. HP, MP and AC maxima are computed by the engine from mechanics.json and never stored as truth. Runtime values live in creature_state.",
+  "type": "object",
+  "required": [
+    "id",
+    "name",
+    "kind",
+    "abilities",
+    "skills"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*(#[0-9]+)?$"
+    },
+    "name": {
+      "type": "string"
+    },
+    "kind": {
+      "enum": [
+        "pc",
+        "npc",
+        "template"
+      ]
+    },
+    "template": {
+      "$ref": "common.schema.json#/$defs/id",
+      "description": "Template this creature was instantiated from."
+    },
+    "species": {
+      "$ref": "common.schema.json#/$defs/id"
+    },
+    "abilities": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "common.schema.json#/$defs/id"
+      },
+      "additionalProperties": {
+        "type": "number",
+        "minimum": 0
+      },
+      "description": "Ability id to score. The engine checks the keys against the active ability set (core six unless a package replaces them) and requires integers unless continuous_world is on."
+    },
+    "skills": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "common.schema.json#/$defs/id"
+      },
+      "additionalProperties": {
+        "type": "number",
+        "minimum": 0
+      }
+    },
+    "techniques": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "$ref": "common.schema.json#/$defs/id"
+          },
+          "rank": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "choice": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "spells": {
+      "type": "array",
+      "items": {
+        "$ref": "common.schema.json#/$defs/id"
+      }
+    },
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "$ref": "common.schema.json#/$defs/id"
+          },
+          "name": {
+            "type": "string"
+          },
+          "qty": {
+            "type": "integer",
+            "minimum": 1,
+            "default": 1
+          },
+          "equipped": {
+            "type": "boolean",
+            "default": false
+          },
+          "note": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "languages": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "xp": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "budget": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "available": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "bio": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "age": {
+          "type": [
+            "string",
+            "integer"
+          ]
+        },
+        "sex": {
+          "type": [
+            "string",
+            "integer"
+          ]
+        },
+        "description": {
+          "type": [
+            "string",
+            "integer"
+          ]
+        },
+        "appearance": {
+          "type": [
+            "string",
+            "integer"
+          ]
+        },
+        "background": {
+          "type": [
+            "string",
+            "integer"
+          ]
+        },
+        "details": {
+          "type": [
+            "string",
+            "integer"
+          ]
+        }
+      }
+    },
+    "incomplete": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Which parts are still undefined (empty or absent = complete)."
+    },
+    "notes": {
+      "type": "string",
+      "description": "GM-only notes."
+    },
+    "extensions": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "common.schema.json#/$defs/id"
+      },
+      "description": "Per-package data keyed by package id, e.g. advanced_health: {body_template, qualities}. Validated by that package's schema_extensions."
+    }
+  }
+}

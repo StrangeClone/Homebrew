@@ -1,0 +1,48 @@
+[
+  {
+    "id": "levitate",
+    "name": "Levitate",
+    "school": "alteration",
+    "level": 2,
+    "mp": 10,
+    "casting_time": {
+      "unit": "action"
+    },
+    "range": {
+      "kind": "distance",
+      "meters": 15
+    },
+    "targets": "one_creature_or_object",
+    "duration": {
+      "value": 10,
+      "unit": "minute",
+      "concentration": true
+    },
+    "save": {
+      "skill": "vitality",
+      "dc": "caster_roll",
+      "on_success": "negates"
+    },
+    "summary": "Lift a creature or object up to 200 kg by 6 m for 10 min.",
+    "effect": "One creature or object within range that weighs up to 200 kg rises vertically up to 6 meters and remains suspended there for up to 10 minutes. The caster can use an action on subsequent turns to move the target up or down up to 6 meters. An unwilling creature can make a check on Vitality to resist the effect. The caster must maintain concentration on this spell."
+  },
+  {
+    "id": "stone_shape",
+    "name": "Stone Shape",
+    "school": "alteration",
+    "level": 2,
+    "mp": 10,
+    "casting_time": {
+      "unit": "action"
+    },
+    "range": {
+      "kind": "touch"
+    },
+    "targets": "object",
+    "duration": {
+      "unit": "permanent"
+    },
+    "summary": "Permanently reshape up to 1.5 m of stone.",
+    "effect": "The caster touches a stone object or section of stone (up to 1.5 meters in any dimension) and forms it into any shape that suits their purpose. For example, the caster could shape a large rock into a weapon, statue, or coffer, or make a small passage through a wall. The reshaping is permanent."
+  }
+]

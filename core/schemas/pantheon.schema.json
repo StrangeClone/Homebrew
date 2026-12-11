@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://homebrew.local/schemas/pantheon.schema.json",
+  "title": "Pantheon",
+  "description": "A group of deities that belong together (e.g. the Ancient Gods). One file per pantheon in <layer>/pantheons/<id>.json.",
+  "type": "object",
+  "required": [
+    "id",
+    "name"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "$ref": "common.schema.json#/$defs/id"
+    },
+    "name": {
+      "type": "string"
+    },
+    "setting": {
+      "type": "string",
+      "description": "Optional, informative: the setting this entry was written for. Where the file lives decides which settings use it."
+    },
+    "summary": {
+      "$ref": "common.schema.json#/$defs/summary"
+    },
+    "members": {
+      "type": "array",
+      "items": {
+        "$ref": "common.schema.json#/$defs/id"
+      },
+      "description": "Ids of the deities in it."
+    },
+    "description": {
+      "type": "string",
+      "description": "What the members share, how they relate, how mortals see them. Markdown allowed."
+    },
+    "gm_notes": {
+      "type": "string",
+      "description": "Secrets and notes for the GM only. Markdown allowed."
+    },
+    "tags": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  }
+}

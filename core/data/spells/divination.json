@@ -1,0 +1,50 @@
+[
+  {
+    "id": "detect_magic",
+    "name": "Detect Magic",
+    "school": "divination",
+    "level": 1,
+    "mp": 5,
+    "casting_time": {
+      "unit": "action"
+    },
+    "range": {
+      "kind": "distance",
+      "meters": 10
+    },
+    "targets": "self",
+    "duration": {
+      "value": 10,
+      "unit": "minute"
+    },
+    "summary": "Sense magic within 10 m for 10 min; Magic (divination) DC 15 to name schools.",
+    "effect": "The caster becomes aware of all sources of magic within range for the next 10 minutes. The caster can sense the general direction and approximate distance to each magical source, and can identify whether the magic is from a spell, magical object, or magical creature. If the caster succeeds a check on Magic (divination) with DC 15, they can also determine the school of magic (alteration, divination, evocation, illusion, or mind) of each source."
+  },
+  {
+    "id": "scrying",
+    "name": "Scrying",
+    "school": "divination",
+    "level": 3,
+    "mp": 20,
+    "casting_time": {
+      "value": 10,
+      "unit": "minute"
+    },
+    "range": {
+      "kind": "unlimited"
+    },
+    "targets": "one_creature",
+    "duration": {
+      "value": 10,
+      "unit": "minute",
+      "concentration": true
+    },
+    "save": {
+      "skill": "willpower",
+      "dc": "caster_roll",
+      "on_success": "negates"
+    },
+    "summary": "See and hear a known creature or place for 10 min.",
+    "effect": "The caster can see and hear a particular creature or location that they are familiar with, as if they were there. The target location can be anywhere, but the caster must have visited it or seen it clearly before. If targeting a creature, it can make a check on Willpower to resist being scryed upon. The vision lasts for up to 10 minutes and the caster must maintain concentration."
+  }
+]

@@ -1,0 +1,9 @@
+{
+  "id": "reptilian",
+  "name": "Reptilian",
+  "description": "The Reptilian group is a group that supposedly evolved in the jungles of Shyash. They're 1.4-1.7 meters tall, have slim bodies and are reptiles. Their bodies are covered in scales, they have lizard-like features. Being cold-blooded, and are unable to live in cold climates. They are found rarely outside of their jungles.",
+  "origin": "the jungles of Shyash",
+  "height": "1.4-1.7 m",
+  "build": "slim, scaled, lizard-like",
+  "habitat": "jungles; cannot live in cold climates"
+}

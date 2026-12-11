@@ -1,0 +1,260 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://homebrew.local/schemas/common.schema.json",
+  "title": "Shared definitions",
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*(\\.[a-z0-9_]+)*$",
+      "description": "Stable snake_case key. Dotted for instanced skills, e.g. melee_fight.swords."
+    },
+    "expression": {
+      "type": "string",
+      "description": "Arithmetic over named inputs: + - * / // ( ), integers, and the functions floor, ceil, round, sqrt, min, max, mod(ability_value). Evaluated by the engine, never by the LLM.",
+      "examples": [
+        "floor((value - 10) / 2)",
+        "(8 + mod(constitution)) * vitality"
+      ]
+    },
+    "dice": {
+      "type": "string",
+      "pattern": "^(\\d+|\\{rank\\})?d\\d+(kh\\d+|kl\\d+)?([+-]\\d+)?$",
+      "description": "Dice notation. {rank} is replaced by a technique's rank.",
+      "examples": [
+        "3d6",
+        "1d8",
+        "4d6kh3",
+        "{rank}d6"
+      ]
+    },
+    "source": {
+      "type": "object",
+      "description": "Where the rule comes from, so lookup_rule can cite it.",
+      "properties": {
+        "file": {
+          "type": "string"
+        },
+        "section": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "file"
+      ],
+      "additionalProperties": false
+    },
+    "sources": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/source"
+      }
+    },
+    "status": {
+      "enum": [
+        "canonical",
+        "conflict",
+        "undefined",
+        "draft"
+      ],
+      "description": "conflict or undefined: the engine refuses to resolve and reports the open decision."
+    },
+    "requirement": {
+      "description": "A predicate the engine checks. Numeric values may be expressions using rank.",
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "ability"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "ability": {
+              "type": "object",
+              "required": [
+                "id",
+                "min"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9_]*(\\.[a-z0-9_]+)*$",
+                  "description": "Stable snake_case key. Dotted for instanced skills, e.g. melee_fight.swords."
+                },
+                "min": {
+                  "type": [
+                    "integer",
+                    "string"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "skill"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "skill": {
+              "type": "object",
+              "required": [
+                "id",
+                "min"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9_]*(\\.[a-z0-9_]+)*$",
+                  "description": "Stable snake_case key. Dotted for instanced skills, e.g. melee_fight.swords."
+                },
+                "min": {
+                  "type": [
+                    "integer",
+                    "string"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "technique"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "technique": {
+              "type": "object",
+              "required": [
+                "id"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9_]*(\\.[a-z0-9_]+)*$",
+                  "description": "Stable snake_case key. Dotted for instanced skills, e.g. melee_fight.swords."
+                },
+                "rank": {
+                  "type": [
+                    "integer",
+                    "string"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "all"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "all": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/requirement"
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "any"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "any": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/requirement"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "modifier": {
+      "type": "object",
+      "description": "A hook the engine applies during resolution, e.g. extra damage on attack.damage.",
+      "required": [
+        "hook"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "hook": {
+          "enum": [
+            "check.total",
+            "attack.total",
+            "attack.damage",
+            "ac",
+            "hp_max",
+            "mp_max",
+            "spell.dc",
+            "save.total"
+          ]
+        },
+        "when": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Tag conditions, all must hold, e.g. target.unaware, weapon.tag:blade|ranged."
+        },
+        "add": {
+          "type": "string",
+          "description": "Expression or dice added."
+        },
+        "advantage": {
+          "type": "boolean",
+          "description": "Roll the d20 twice, keep the higher."
+        },
+        "disadvantage": {
+          "type": "boolean",
+          "description": "Roll the d20 twice, keep the lower."
+        }
+      }
+    },
+    "duration": {
+      "type": "object",
+      "required": [
+        "unit"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "value": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "unit": {
+          "enum": [
+            "instant",
+            "round",
+            "minute",
+            "hour",
+            "day",
+            "permanent",
+            "until_next_turn"
+          ]
+        },
+        "concentration": {
+          "type": "boolean",
+          "default": false
+        }
+      }
+    },
+    "summary": {
+      "type": "string",
+      "maxLength": 200,
+      "description": "One line the LLM sees in tool results. Keep it under ~40 tokens."
+    }
+  }
+}

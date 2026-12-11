@@ -1,0 +1,3 @@
+This directory contains a list of optional rules that can add further details to the game. They all depend on the basic rules. It should be noted that adding too many expansions to a game can quickly make it too heavy unless some application is used to automatize the calculation and the tracking of the values.
+
+Please note that some of the expansions proposed in this directory involve non-trivial changes to the gameplay and should therefore not be added to a campaign "on the fly". Some of the expansion require, for example, heavy modifications to 

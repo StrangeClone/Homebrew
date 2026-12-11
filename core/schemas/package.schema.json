@@ -1,0 +1,254 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://homebrew.local/schemas/package.schema.json",
+  "title": "Rules package (expansion)",
+  "description": "An optional module a campaign turns on. It can add entities, override core mechanics by id, remove or remap abilities, add state pools, and extend the creature schemas. Core files are never edited.",
+  "type": "object",
+  "required": [
+    "id",
+    "name",
+    "status",
+    "summary"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "$ref": "common.schema.json#/$defs/id"
+    },
+    "name": {
+      "type": "string"
+    },
+    "version": {
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "in_development",
+        "playtest",
+        "stable"
+      ]
+    },
+    "summary": {
+      "$ref": "common.schema.json#/$defs/summary"
+    },
+    "source": {
+      "$ref": "common.schema.json#/$defs/source"
+    },
+    "needs_engine": {
+      "type": "boolean",
+      "default": false,
+      "description": "True when the rules text says it can't be played without an app tracking values."
+    },
+    "start_only": {
+      "type": "boolean",
+      "default": false,
+      "description": "True when it should only be enabled at campaign start, not mid-campaign."
+    },
+    "requires": {
+      "type": "array",
+      "items": {
+        "$ref": "common.schema.json#/$defs/id"
+      }
+    },
+    "conflicts": {
+      "type": "array",
+      "items": {
+        "$ref": "common.schema.json#/$defs/id"
+      }
+    },
+    "options": {
+      "type": "object",
+      "description": "Tunable parameters with defaults, set per campaign.",
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "default"
+        ],
+        "properties": {
+          "default": {},
+          "description": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "numeric_mode": {
+      "enum": [
+        "integer",
+        "continuous"
+      ],
+      "default": "integer"
+    },
+    "adds": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "mechanics": {
+          "type": "array",
+          "items": {
+            "$ref": "mechanic.schema.json"
+          }
+        },
+        "skills": {
+          "type": "array",
+          "items": {
+            "$ref": "skill.schema.json"
+          }
+        },
+        "techniques": {
+          "type": "array",
+          "items": {
+            "$ref": "technique.schema.json"
+          }
+        },
+        "conditions": {
+          "type": "array",
+          "items": {
+            "$ref": "condition.schema.json"
+          }
+        },
+        "abilities": {
+          "type": "array",
+          "items": {
+            "$ref": "ability.schema.json"
+          }
+        },
+        "resources": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "max"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "$ref": "common.schema.json#/$defs/id"
+              },
+              "name": {
+                "type": "string"
+              },
+              "max": {
+                "$ref": "common.schema.json#/$defs/id",
+                "description": "Mechanic id computing the maximum."
+              },
+              "at_zero": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "overrides": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "mechanics": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "description": "Partial entity: id plus the fields to replace.",
+            "required": [
+              "id"
+            ],
+            "properties": {
+              "id": {
+                "$ref": "common.schema.json#/$defs/id"
+              }
+            }
+          }
+        },
+        "skills": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "description": "Partial entity: id plus the fields to replace.",
+            "required": [
+              "id"
+            ],
+            "properties": {
+              "id": {
+                "$ref": "common.schema.json#/$defs/id"
+              }
+            }
+          }
+        }
+      }
+    },
+    "removes": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "abilities": {
+          "type": "array",
+          "items": {
+            "$ref": "common.schema.json#/$defs/id"
+          }
+        },
+        "mechanics": {
+          "type": "array",
+          "items": {
+            "$ref": "common.schema.json#/$defs/id"
+          }
+        }
+      }
+    },
+    "ability_map": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "common.schema.json#/$defs/id"
+      },
+      "description": "Old ability id to new ability id, used to re-point skills and mechanic inputs."
+    },
+    "schema_extensions": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "creature": {
+          "type": "object",
+          "description": "JSON Schema for creature.extensions[<package id>]."
+        },
+        "creature_state": {
+          "type": "object",
+          "description": "JSON Schema for creature_state.extensions[<package id>]."
+        }
+      }
+    },
+    "compat": {
+      "type": "array",
+      "description": "Adjustments applied only when another package is also on.",
+      "items": {
+        "type": "object",
+        "required": [
+          "with"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "with": {
+            "$ref": "common.schema.json#/$defs/id"
+          },
+          "note": {
+            "type": "string"
+          },
+          "overrides": {
+            "type": "object"
+          },
+          "status": {
+            "$ref": "common.schema.json#/$defs/status"
+          }
+        }
+      }
+    },
+    "notes": {
+      "type": "string"
+    },
+    "open_questions": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  }
+}

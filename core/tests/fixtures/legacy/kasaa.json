@@ -1,0 +1,42 @@
+{
+  "name": "Kasaa",
+  "age": 19,
+  "sex": "Male",
+  "specie": "Kasun",
+  "description": "A young Kasun wanderer surviving on the Maiko continent through street performances and theft. On the surface he is charming and restless, chasing freedom and adventure with an easy grin. Underneath, he is haunted by the slaughter of his family six years ago and quietly driven by a sworn desire for revenge.",
+  "background": "When Kasaa was 13, his father — a Kasun wizard with considerable magical ability and a collection of ancient magical trinkets — slipped away from the family camp one night to meet with a group of unknown men. Kasaa followed in secret and watched from the shadows. The meeting turned into an argument. Before long, one of the men drew a knife and attacked his father, who reacted with magic. The noise drew the rest of the family into the confrontation. The leader of the strangers — a figure wearing a brass mask shaped like the head of some insectoid monster — then unleashed a dark and terrible magic, summoning grotesque creatures from nowhere: twisted, many-legged things with segmented bodies and long mandibles, utterly alien in nature. Kasaa, frozen in terror, could only watch as they tore his family apart. The masked man took his father's entire collection of magical trinkets, burned the carriages to ash, and disappeared into the night. Kasaa fled with nothing but a small knife, his flute, and the image of that brass mask burned into his memory. Since then he has wandered alone, surviving through performances and theft, always listening — collecting rumours, piecing together fragments, searching for any trace of the man in the brass mask and whatever it was his father was hiding. He doesn't speak of revenge. But it's there, quietly, beneath everything else. He calls no one 'brother' anymore. He doesn't let himself.",
+  "abilities": {
+    "strength": 9,
+    "dexterity": 15,
+    "constitution": 10,
+    "intelligence": 11,
+    "wisdom": 15,
+    "charisma": 18
+  },
+  "derived_stats": {
+    "hp": 8,
+    "mp": 0
+  },
+  "skills": {
+    "Diplomacy": 1,
+    "Performance (flute)": 1,
+    "Stealth": 1,
+    "Bluff": 1,
+    "Swordsmanship": 1,
+    "Vitality": 1
+  },
+  "techniques": [
+    "Sneak Attack (75 XP): if attacking an unaware creature with a ranged or blade weapon, the attack deals 1d6 extra damage"
+  ],
+  "available_xp": 25,
+  "spells": [],
+  "items": [
+    "Flute — carried since the night his family died; his most treasured possession",
+    "Small knife — same origin, his only weapon",
+    "Lockpick set — stolen or self-fashioned along the way",
+    "Dark hooded cape — doubles as a blanket on cold nights and helps him blend into shadows",
+    "Worn travelling clothes",
+    "Small pouch with a few coins — just enough to get by"
+  ],
+  "details": "Kasaa has the typical Kasun look: slim build, pale skin, high cheekbones, blue eyes, and raven-black hair styled in small braids. His beard, still short as befits his age, is likewise braided and woven with small painted stones, each carrying a meaning: one white stone carved with his name; one green stone for music and his skill with the flute; fourteen grey stones, one for each member of his family killed that night; two stones on the same braid — one ring-shaped and blue, marking an oath, and one painted in his own blood, marking revenge — together a silent and permanent promise to avenge his family. Anyone who knows Kasun stone traditions would be able to read his story just by looking at him."
+}

@@ -1,5 +1,9 @@
 {
+    "python.condaPath": "/home/giovanni/anaconda3/bin/conda",
+    "python.defaultInterpreterPath": "/home/giovanni/anaconda3/envs/machine_learning/bin/python",
+    "python.analysis.extraPaths": [
+        "/home/giovanni/anaconda3/envs/machine_learning/lib/python3.13/site-packages"
+    ],
     "python-envs.defaultEnvManager": "ms-python.python:conda",
-    "python-envs.defaultPackageManager": "ms-python.python:conda",
-    "python-envs.pythonProjects": []
+    "python-envs.defaultPackageManager": "ms-python.python:conda"
 }

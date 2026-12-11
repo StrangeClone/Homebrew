@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://homebrew.local/schemas/condition.schema.json",
+  "title": "Condition",
+  "type": "object",
+  "required": [
+    "id",
+    "name",
+    "summary"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "$ref": "common.schema.json#/$defs/id"
+    },
+    "name": {
+      "type": "string"
+    },
+    "summary": {
+      "$ref": "common.schema.json#/$defs/summary"
+    },
+    "modifiers": {
+      "type": "array",
+      "items": {
+        "$ref": "common.schema.json#/$defs/modifier"
+      }
+    },
+    "ends_on": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Events that end it, e.g. takes_damage, attacks."
+    },
+    "status": {
+      "$ref": "common.schema.json#/$defs/status"
+    },
+    "source": {
+      "$ref": "common.schema.json#/$defs/source"
+    },
+    "prevents_actions": {
+      "type": "boolean",
+      "description": "The creature cannot act (no attacks or spells)."
+    }
+  }
+}

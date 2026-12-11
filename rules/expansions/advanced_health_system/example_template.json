@@ -1,0 +1,32 @@
+{
+    "children" : [
+        {
+            "name" : "head",
+            "base_HP" : 1,
+            "contributions" : {
+                "Soul" : 10,
+                "Mind" : 10
+            },
+            "parent_coverage" : 10,
+            "coverage" : 9,
+            "children" : [
+                {
+                    "name" : "eyes",
+                    "base_HP" : 0.5,
+                    "contributions" : {
+                        "Agility" : 10
+                    },
+                    "parent_coverage" : 2
+                }
+            ]
+        },
+        {
+            "name" : "arms",
+            "base_HP" : 3,
+            "contributions" : {
+                "Physique" : 10
+            },
+            "parent_coverage" : 30
+        }
+    ]
+}

@@ -1,0 +1,123 @@
+[
+  {
+    "id": "mage_light",
+    "name": "Mage Light",
+    "school": "evocation",
+    "level": 0,
+    "mp": 1,
+    "casting_time": {
+      "unit": "action"
+    },
+    "range": {
+      "kind": "self"
+    },
+    "targets": "self",
+    "duration": {
+      "value": 1,
+      "unit": "hour"
+    },
+    "summary": "Floating light, 6 m bright + 6 m dim, 1 hour.",
+    "effect": "The caster creates a glowing orb of light that hovers near them and moves with them for 1 hour, shedding bright light in a 6 meter radius and dim light for an additional 6 meters. The caster can dismiss the light at will."
+  },
+  {
+    "id": "burning_hands",
+    "name": "Burning Hands",
+    "school": "evocation",
+    "level": 1,
+    "mp": 8,
+    "casting_time": {
+      "unit": "action"
+    },
+    "range": {
+      "kind": "self"
+    },
+    "area": {
+      "shape": "cone",
+      "meters": 4.5,
+      "origin": "self"
+    },
+    "targets": "creatures_in_area",
+    "duration": {
+      "unit": "instant"
+    },
+    "save": {
+      "skill": "perception",
+      "dc": "caster_roll",
+      "on_success": "half"
+    },
+    "damage": {
+      "dice": "2d6",
+      "type": "fire"
+    },
+    "summary": "4.5 m cone, 2d6 fire, Perception for half.",
+    "effect": "Flames shoot from the caster's outstretched hands in a cone. Each creature in the area must succeed a check on Perception or take 2d6 fire damage. On a successful check, a creature takes half damage."
+  },
+  {
+    "id": "fireball",
+    "name": "Fireball",
+    "school": "evocation",
+    "level": 3,
+    "mp": 10,
+    "casting_time": {
+      "unit": "action"
+    },
+    "range": {
+      "kind": "distance",
+      "meters": 30
+    },
+    "area": {
+      "shape": "radius",
+      "meters": 8,
+      "origin": "point"
+    },
+    "targets": "creatures_in_area",
+    "duration": {
+      "unit": "instant"
+    },
+    "save": {
+      "skill": "perception",
+      "dc": "caster_roll",
+      "on_success": "half"
+    },
+    "damage": {
+      "dice": "3d6",
+      "type": "fire"
+    },
+    "summary": "8 m radius at up to 30 m, 3d6 fire, Perception for half.",
+    "effect": "a burst of flames erupts from the caster's hand, and flies toward a point within range. Every Creature in a radius of 8 meters from such point must succeed a check on Perception skill or receive 3d6 fire damage. If the check succeeds, it only takes half the damage."
+  },
+  {
+    "id": "lightning_bolt",
+    "name": "Lightning Bolt",
+    "school": "evocation",
+    "level": 3,
+    "mp": 15,
+    "casting_time": {
+      "unit": "action"
+    },
+    "range": {
+      "kind": "self"
+    },
+    "area": {
+      "shape": "line",
+      "meters": 30,
+      "width_m": 1.5,
+      "origin": "self"
+    },
+    "targets": "creatures_in_area",
+    "duration": {
+      "unit": "instant"
+    },
+    "save": {
+      "skill": "perception",
+      "dc": "caster_roll",
+      "on_success": "half"
+    },
+    "damage": {
+      "dice": "4d6",
+      "type": "lightning"
+    },
+    "summary": "30 m line, 4d6 lightning, Perception for half.",
+    "effect": "A stroke of lightning forming a line 30 meters long and 1.5 meters wide blasts out from the caster in a direction they choose. Each creature in the line must succeed a check on Perception or take 4d6 lightning damage. On a successful check, a creature takes half damage."
+  }
+]

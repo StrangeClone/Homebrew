@@ -1,0 +1,21 @@
+[
+  {
+    "id": "read_the_dead",
+    "name": "Read the Dead",
+    "school": "necromancy",
+    "level": 1,
+    "mp": 4,
+    "casting_time": {
+      "unit": "action"
+    },
+    "range": {
+      "kind": "touch"
+    },
+    "targets": "object",
+    "duration": {
+      "unit": "instant"
+    },
+    "summary": "Learn when and how a touched corpse died.",
+    "effect": "The caster touches a corpse or skeletal remains. The caster receives an intuitive revelation and brief vision revealing the exact time of the creature's death and the direct cause and circumstances under which it died."
+  }
+]

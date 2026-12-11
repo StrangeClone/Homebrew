@@ -1,0 +1,53 @@
+{
+  "id": "continuous_world",
+  "name": "Continuous World",
+  "version": "0.1",
+  "status": "in_development",
+  "needs_engine": true,
+  "start_only": true,
+  "numeric_mode": "continuous",
+  "summary": "Dice, scores and levels become real numbers; XP can be spent in any amount.",
+  "source": {
+    "file": "rules/expansions/continuous_world/continuous_world.md"
+  },
+  "overrides": {
+    "mechanics": [
+      {
+        "id": "ability_modifier",
+        "formula": "(value - 10) / 2",
+        "summary": "Modifier = (score - 10) / 2, not rounded."
+      },
+      {
+        "id": "ability_generation",
+        "summary": "Each score ~ Gaussian(mean 12.2, variance 8.1), floor 0.",
+        "steps": [
+          "Sample Gaussian(12.2, sqrt(8.1)) per ability, minimum 0."
+        ]
+      }
+    ]
+  },
+  "adds": {
+    "mechanics": [
+      {
+        "id": "continuous_advance",
+        "name": "Continuous advancement",
+        "kind": "formula",
+        "summary": "New value = sqrt(l^2 + l + 2x/L + 1/4) - 1/2, with L = XP per point (200 abilities, 100 skills).",
+        "formula": "sqrt(current * current + current + 2 * xp / unit + 0.25) - 0.5",
+        "status": "canonical",
+        "sources": [
+          {
+            "file": "rules/expansions/continuous_world/continuous_world.md"
+          }
+        ]
+      }
+    ]
+  },
+  "compat": [
+    {
+      "with": "advanced_health",
+      "status": "canonical",
+      "note": "For a body part, L = 20 x sum of the part's contributions."
+    }
+  ]
+}

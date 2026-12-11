@@ -1,0 +1,15 @@
+{
+  "id": "ancient_era",
+  "name": "Ancient Era",
+  "order": 0,
+  "summary": "Before the Naks: tribes and villages, the cult of the Ancients.",
+  "description": "Little is known of this remote era, roughly ending fifteen thousands years ago. It is known that at the time the vast majority of the sapient creatures on the planet lived in isolated, little tribes of nomads or in small villages, with basic knowledge of magic, metallurgy, agriculture, breeding. It is believed that the cult of the Ancients was already alive at the end of this era, and had been alive for thousands of years before. Some have proposed the idea, supported by sparse and uncertain evidence, that some advanced civilizations, able to build great stone structures, had existed during this era.\n\nTraditionally, the time ending with the arrival of the Naks and going back indefinitely is called the Ancient Era. In this period, across millions of years, the various species of Elerin emerged and evolved from pre-sapient to sapient beigns, able to speak, learn new skills and use magic.\n\nVery little is known about the history of this era, since it is reasonable to think that the vast majority of intelligent beings used to live in small bands of hunter and gatherers, with some groups building small villages practicing agriculture and breeding. Only a small fraction of humanity lived in stable settlements, and it is believed that it was really hard to find settlements with more than a thousand inhabitants. There is evidence, even if unclear one, that some of these ancient civilizations may have been able to build small empires and to gather enough manpower to build great stone monuments, whose ruins can still be found nowadays in remote areas. It is assumed, however, that such ancient civilizations were not able to write and read, and hand only a really basic understanding of metallurgy and magic.\n\nSome evidence exists that the Four Ancients were already venerated at the time: they appear to be depicted by some cave paintings and primitive sculptures, as well as by some ruined stone monuments. Many small stone or bone idols depicting a wolf have been found in areas which were anciently moors or forests, inhabited by tribes of hunters. The mountains of",
+  "start": {
+    "text": "Indefinitely far back"
+  },
+  "end": {
+    "years_ago": 15000,
+    "text": "Roughly fifteen thousand years ago"
+  },
+  "gm_notes": "The original text stops mid-sentence (\"The mountains of\"): to be completed."
+}

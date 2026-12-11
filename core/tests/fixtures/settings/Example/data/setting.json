@@ -1,0 +1,14 @@
+{
+  "description": "Test setting for the overlay tests.",
+  "remove": {
+    "spells": [
+      "Fireball"
+    ],
+    "items": [
+      "flute"
+    ],
+    "species": [
+      "human"
+    ]
+  }
+}

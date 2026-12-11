@@ -1,0 +1,8 @@
+{
+  "id": "frogfolk",
+  "name": "Frogfolk",
+  "ability_bonuses": {
+    "dexterity": 1
+  },
+  "summary": "Test species."
+}

@@ -1,0 +1,25 @@
+[
+  {
+    "id": "club",
+    "name": "Club",
+    "kind": "weapon",
+    "skill": "melee_fight.maces",
+    "weapon_tags": [
+      "blunt"
+    ],
+    "status": "undefined",
+    "summary": "Test item: damage dice not decided yet."
+  },
+  {
+    "id": "sword",
+    "name": "Sword",
+    "kind": "weapon",
+    "skill": "melee_fight.swords",
+    "damage": "1d10",
+    "weapon_tags": [
+      "blade"
+    ],
+    "status": "canonical",
+    "summary": "Test override of the core sword."
+  }
+]

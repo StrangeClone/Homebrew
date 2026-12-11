@@ -1,0 +1,74 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://homebrew.local/schemas/item.schema.json",
+  "title": "Item",
+  "type": "object",
+  "required": [
+    "id",
+    "name",
+    "kind"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "$ref": "common.schema.json#/$defs/id"
+    },
+    "name": {
+      "type": "string"
+    },
+    "setting": {
+      "type": "string",
+      "description": "Optional, informative: the setting a setting-specific entry was written for. Where a file lives decides which settings use it (core/data for all, settings/<s>/data for one)."
+    },
+    "kind": {
+      "enum": [
+        "weapon",
+        "armor",
+        "shield",
+        "tool",
+        "gear",
+        "consumable",
+        "magic",
+        "treasure"
+      ]
+    },
+    "skill": {
+      "$ref": "common.schema.json#/$defs/id",
+      "description": "Weapons: the skill used to attack, e.g. melee_fight.mace."
+    },
+    "damage": {
+      "$ref": "common.schema.json#/$defs/dice"
+    },
+    "weapon_tags": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "blade",
+          "blunt",
+          "ranged",
+          "thrown",
+          "two_handed",
+          "light",
+          "reach",
+          "natural"
+        ]
+      }
+    },
+    "armor_bonus": {
+      "type": "integer"
+    },
+    "status": {
+      "$ref": "common.schema.json#/$defs/status"
+    },
+    "value": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "number"
+      },
+      "description": "Price by currency id."
+    },
+    "summary": {
+      "$ref": "common.schema.json#/$defs/summary"
+    }
+  }
+}

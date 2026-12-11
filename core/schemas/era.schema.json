@@ -1,0 +1,108 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://homebrew.local/schemas/era.schema.json",
+  "title": "Historical era",
+  "description": "A period of the setting's history, in order. One file per era in <layer>/eras/<id>.json.",
+  "type": "object",
+  "required": [
+    "id",
+    "name",
+    "order"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "$ref": "common.schema.json#/$defs/id"
+    },
+    "name": {
+      "type": "string"
+    },
+    "setting": {
+      "type": "string",
+      "description": "Optional, informative: the setting this entry was written for. Where the file lives decides which settings use it."
+    },
+    "order": {
+      "type": "integer",
+      "description": "Position in the timeline: 0 is the oldest."
+    },
+    "start": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "years_ago": {
+          "type": "integer",
+          "description": "Approximate years before the present day of the campaign."
+        },
+        "text": {
+          "type": "string",
+          "description": "As people describe it, e.g. 'roughly fifteen thousand years ago'."
+        }
+      }
+    },
+    "end": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "years_ago": {
+          "type": "integer",
+          "description": "Approximate years before the present day of the campaign."
+        },
+        "text": {
+          "type": "string",
+          "description": "As people describe it, e.g. 'roughly fifteen thousand years ago'."
+        }
+      },
+      "description": "Leave empty for the era still going on."
+    },
+    "summary": {
+      "$ref": "common.schema.json#/$defs/summary"
+    },
+    "description": {
+      "type": "string",
+      "description": "What happened in this era. Markdown allowed."
+    },
+    "events": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "when": {
+            "type": "string"
+          },
+          "years_ago": {
+            "type": "integer"
+          },
+          "text": {
+            "type": "string",
+            "description": "What happened. Markdown allowed."
+          }
+        }
+      },
+      "description": "Notable events, in order."
+    },
+    "gm_notes": {
+      "type": "string",
+      "description": "Secrets and notes for the GM only. Markdown allowed."
+    },
+    "tags": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "related": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Ids of related entries."
+    }
+  }
+}

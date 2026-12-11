@@ -1,0 +1,26 @@
+[
+  {
+    "id": "frost_spark",
+    "name": "Frost Spark",
+    "school": "evocation",
+    "level": 0,
+    "mp": 1,
+    "casting_time": {
+      "unit": "bonus_action"
+    },
+    "range": {
+      "kind": "distance",
+      "meters": 10
+    },
+    "targets": "one_creature",
+    "duration": {
+      "unit": "instant"
+    },
+    "damage": {
+      "dice": "1d4",
+      "type": "cold"
+    },
+    "summary": "Test spell.",
+    "effect": "A spark of frost."
+  }
+]

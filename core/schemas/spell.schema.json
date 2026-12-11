@@ -1,0 +1,215 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://homebrew.local/schemas/spell.schema.json",
+  "title": "Spell (v2)",
+  "description": "Backward compatible with rules/spells/*.json: name, school, level, mp, casting_time, range and effect keep their meaning. New fields are optional and structured so cast_spell can resolve without reading prose.",
+  "type": "object",
+  "required": [
+    "id",
+    "name",
+    "school",
+    "level",
+    "mp",
+    "casting_time",
+    "range",
+    "effect"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "$ref": "common.schema.json#/$defs/id"
+    },
+    "name": {
+      "type": "string"
+    },
+    "school": {
+      "$ref": "common.schema.json#/$defs/id",
+      "description": "Lower-case school id: a magic.<school> skill must exist (core or setting skills)."
+    },
+    "level": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "mp": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "casting_time": {
+      "type": "object",
+      "required": [
+        "unit"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "value": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 1
+        },
+        "unit": {
+          "enum": [
+            "action",
+            "bonus_action",
+            "reaction",
+            "minute",
+            "hour"
+          ]
+        },
+        "trigger": {
+          "type": "string"
+        }
+      }
+    },
+    "range": {
+      "type": "object",
+      "required": [
+        "kind"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "enum": [
+            "self",
+            "touch",
+            "distance",
+            "unlimited"
+          ]
+        },
+        "meters": {
+          "type": "number",
+          "minimum": 0
+        }
+      }
+    },
+    "area": {
+      "type": "object",
+      "required": [
+        "shape",
+        "meters"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "shape": {
+          "enum": [
+            "radius",
+            "cone",
+            "line"
+          ]
+        },
+        "meters": {
+          "type": "number"
+        },
+        "width_m": {
+          "type": "number"
+        },
+        "origin": {
+          "enum": [
+            "self",
+            "point"
+          ]
+        }
+      }
+    },
+    "targets": {
+      "enum": [
+        "self",
+        "one_creature",
+        "one_creature_or_object",
+        "creatures_in_area",
+        "point",
+        "object"
+      ]
+    },
+    "duration": {
+      "$ref": "common.schema.json#/$defs/duration"
+    },
+    "save": {
+      "type": "object",
+      "required": [
+        "skill"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "skill": {
+          "$ref": "common.schema.json#/$defs/id"
+        },
+        "dc": {
+          "type": [
+            "string",
+            "integer"
+          ],
+          "default": "caster_roll",
+          "description": "caster_roll (the spells.md default) or a fixed number."
+        },
+        "on_success": {
+          "enum": [
+            "half",
+            "negates",
+            "ends",
+            "reveals"
+          ]
+        },
+        "repeat": {
+          "enum": [
+            "end_of_turn",
+            "none"
+          ],
+          "default": "none"
+        }
+      }
+    },
+    "damage": {
+      "type": "object",
+      "required": [
+        "dice"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "dice": {
+          "$ref": "common.schema.json#/$defs/dice"
+        },
+        "type": {
+          "type": "string"
+        }
+      }
+    },
+    "heal": {
+      "type": "object",
+      "required": [
+        "dice"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "dice": {
+          "$ref": "common.schema.json#/$defs/dice"
+        }
+      }
+    },
+    "applies": {
+      "type": "array",
+      "items": {
+        "$ref": "common.schema.json#/$defs/id"
+      },
+      "description": "Condition ids applied on a failed save."
+    },
+    "modifiers": {
+      "type": "array",
+      "items": {
+        "$ref": "common.schema.json#/$defs/modifier"
+      }
+    },
+    "summary": {
+      "$ref": "common.schema.json#/$defs/summary"
+    },
+    "effect": {
+      "type": "string",
+      "description": "Original free text, unchanged."
+    },
+    "tags": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  }
+}

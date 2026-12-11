@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://homebrew.local/schemas/rule_chunk.schema.json",
+  "title": "Rule or lore chunk front matter",
+  "description": "YAML front matter at the top of each markdown section file, used by lookup_rule and later RAG.",
+  "type": "object",
+  "required": [
+    "id",
+    "title",
+    "type"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "$ref": "common.schema.json#/$defs/id"
+    },
+    "title": {
+      "type": "string"
+    },
+    "type": {
+      "enum": [
+        "rule",
+        "workflow",
+        "expansion",
+        "lore"
+      ]
+    },
+    "tags": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "mechanics": {
+      "type": "array",
+      "items": {
+        "$ref": "common.schema.json#/$defs/id"
+      },
+      "description": "Mechanic ids this text explains."
+    },
+    "entities": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "setting": {
+      "type": "string"
+    },
+    "summary": {
+      "$ref": "common.schema.json#/$defs/summary"
+    }
+  }
+}

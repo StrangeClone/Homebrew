@@ -1,0 +1,15 @@
+{
+  "id": "first_era",
+  "name": "The First Era",
+  "order": 1,
+  "summary": "The Naks arrive and rule the whole planet until the Nakar Empire destroys itself.",
+  "description": "The First Era starts fifteen thousands years ago, with the arrival of the Naks from a remote Plane. Their superior intelligence and technology allowed them to rapidly conquer the whole planet. They kept the sapient species living on the planet in servitude. During this era many of the magic creatures living on Elerin appeared, created by the Naks. This era ended with the collapse of the Nakan Empire, due to internal conflicts, roughly nine thousands years ago.",
+  "start": {
+    "years_ago": 15000,
+    "text": "Fifteen thousand years ago"
+  },
+  "end": {
+    "years_ago": 9000,
+    "text": "Roughly nine thousand years ago"
+  }
+}

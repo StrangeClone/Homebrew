@@ -1,0 +1,118 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://homebrew.local/schemas/deity.schema.json",
+  "title": "Deity",
+  "description": "A being worshipped as a god: spirit, ascended mortal, planar being... One file per deity in <layer>/deities/<id>.json.",
+  "type": "object",
+  "required": [
+    "id",
+    "name",
+    "kind"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "$ref": "common.schema.json#/$defs/id"
+    },
+    "name": {
+      "type": "string"
+    },
+    "setting": {
+      "type": "string",
+      "description": "Optional, informative: the setting this entry was written for. Where the file lives decides which settings use it."
+    },
+    "other_names": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Epithets and names in other cultures."
+    },
+    "kind": {
+      "enum": [
+        "spirit",
+        "ascended_mortal",
+        "planar_being",
+        "other"
+      ],
+      "description": "What the being actually is (see the setting's article on the nature of the gods)."
+    },
+    "pantheon": {
+      "$ref": "common.schema.json#/$defs/id",
+      "description": "Id of the pantheon or affiliation it belongs to, if any."
+    },
+    "summary": {
+      "$ref": "common.schema.json#/$defs/summary"
+    },
+    "domains": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "What the deity stands for, e.g. hunt, wilderness, freedom."
+    },
+    "home": {
+      "type": "string",
+      "description": "Where it resides, e.g. 'the Moon of the Wolf'."
+    },
+    "manifestation": {
+      "type": "string",
+      "description": "How it shows itself to mortals. Markdown allowed."
+    },
+    "description": {
+      "type": "string",
+      "description": "General description and history. Markdown allowed."
+    },
+    "personality": {
+      "type": "string",
+      "description": "Character, likes and dislikes, how it treats mortals. Markdown allowed."
+    },
+    "cult": {
+      "type": "string",
+      "description": "Worshippers, rites, temples, holy days. Markdown allowed."
+    },
+    "relationships": {
+      "type": "string",
+      "description": "Attitudes towards other gods and powers. Markdown allowed."
+    },
+    "gifts": {
+      "type": "string",
+      "description": "Blessings, curses or powers it grants (e.g. lycanthropy). Markdown allowed."
+    },
+    "stories": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "title",
+          "text"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "when": {
+            "type": "string",
+            "description": "In-world date or period, e.g. '10th year of the Third Era'."
+          },
+          "text": {
+            "type": "string",
+            "description": "The story itself. Markdown allowed."
+          }
+        }
+      },
+      "description": "Legends and vignettes about the deity."
+    },
+    "gm_notes": {
+      "type": "string",
+      "description": "Secrets and notes for the GM only. Markdown allowed."
+    },
+    "tags": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  }
+}

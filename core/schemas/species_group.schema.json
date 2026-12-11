@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://homebrew.local/schemas/species_group.schema.json",
+  "title": "Species group",
+  "description": "A family of related species (e.g. Maikan). Species point to it with their 'group' field. One file per group in <layer>/species_groups/<id>.json.",
+  "type": "object",
+  "required": [
+    "id",
+    "name"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "$ref": "common.schema.json#/$defs/id"
+    },
+    "name": {
+      "type": "string"
+    },
+    "setting": {
+      "type": "string",
+      "description": "Optional, informative: the setting this entry was written for. Where the file lives decides which settings use it."
+    },
+    "summary": {
+      "$ref": "common.schema.json#/$defs/summary"
+    },
+    "origin": {
+      "type": "string",
+      "description": "Where they are believed to have evolved or been created."
+    },
+    "height": {
+      "type": "string",
+      "description": "Typical height, e.g. '1.5-1.8 m'."
+    },
+    "build": {
+      "type": "string"
+    },
+    "habitat": {
+      "type": "string",
+      "description": "Preferred climates and lands."
+    },
+    "description": {
+      "type": "string",
+      "description": "Shared traits and history. Markdown allowed."
+    },
+    "gm_notes": {
+      "type": "string",
+      "description": "Secrets and notes for the GM only. Markdown allowed."
+    },
+    "tags": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  }
+}

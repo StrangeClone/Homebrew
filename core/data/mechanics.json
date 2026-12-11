@@ -1,0 +1,555 @@
+[
+  {
+    "id": "ability_modifier",
+    "name": "Ability modifier",
+    "kind": "formula",
+    "summary": "Modifier = floor((score - 10) / 2).",
+    "formula": "floor((value - 10) / 2)",
+    "inputs": [
+      {
+        "name": "value",
+        "description": "Ability score"
+      }
+    ],
+    "status": "canonical",
+    "sources": [
+      {
+        "file": "rules/basics.md",
+        "section": "Section 1 - Abilities"
+      }
+    ]
+  },
+  {
+    "id": "ability_xp_cost",
+    "name": "Ability advancement cost",
+    "kind": "formula",
+    "summary": "Raising an ability costs 200 x the new score in XP.",
+    "formula": "200 * new_value",
+    "inputs": [
+      {
+        "name": "new_value"
+      }
+    ],
+    "status": "canonical",
+    "open_question": "Values still to be tuned. Design intent: an ability feeds several skills, so its base price stays above a skill's (100 x level).",
+    "sources": [
+      {
+        "file": "rules/basics.md",
+        "section": "Section 1 - Abilities"
+      },
+      {
+        "file": "mcp_servers/ROADMAP.md"
+      },
+      {
+        "file": "rules/expansions/continuous_world/continuous_world.md"
+      }
+    ]
+  },
+  {
+    "id": "ability_score_min",
+    "name": "Ability score floor",
+    "kind": "formula",
+    "summary": "Generated scores are at least 3; drain effects can lower a score to 0 during play.",
+    "formula": "3",
+    "status": "canonical",
+    "steps": [
+      "Character creation: a score below 3 is invalid.",
+      "Runtime: effects may reduce a score down to 0."
+    ],
+    "sources": [
+      {
+        "file": "rules/basics.md",
+        "section": "Section 1 - Abilities"
+      },
+      {
+        "file": "project thread",
+        "section": "Joe, 2026-12-09"
+      }
+    ]
+  },
+  {
+    "id": "skill_xp_cost",
+    "name": "Skill advancement cost",
+    "kind": "formula",
+    "summary": "Raising a skill costs 100 x the new level in XP.",
+    "formula": "100 * new_level",
+    "inputs": [
+      {
+        "name": "new_level"
+      }
+    ],
+    "status": "canonical",
+    "sources": [
+      {
+        "file": "rules/basics.md",
+        "section": "Section 2 - Skills"
+      }
+    ]
+  },
+  {
+    "id": "skill_check",
+    "name": "Skill check",
+    "kind": "check",
+    "summary": "d20 + skill level + linked ability modifier; succeeds if total >= DC.",
+    "roll": "1d20",
+    "formula": "roll + level + mod(ability)",
+    "compare": ">=",
+    "inputs": [
+      {
+        "name": "level"
+      },
+      {
+        "name": "ability",
+        "description": "Linked ability score"
+      },
+      {
+        "name": "dc"
+      }
+    ],
+    "status": "canonical",
+    "sources": [
+      {
+        "file": "rules/basics.md",
+        "section": "Section 2 - Skills"
+      },
+      {
+        "file": "project thread",
+        "section": "Joe, 2026-12-09"
+      }
+    ]
+  },
+  {
+    "id": "untrained_use",
+    "name": "Untrained skill use",
+    "kind": "procedure",
+    "summary": "A level-0 skill that allows level 0 rolls normally; one that does not can still be attempted with the untrained penalty (-5).",
+    "steps": [
+      "If the skill's level is 1 or more, roll skill_check.",
+      "Else if skill.level0_allowed, roll skill_check with level 0.",
+      "Else roll skill_check with level 0 and add untrained_penalty."
+    ],
+    "status": "canonical",
+    "sources": [
+      {
+        "file": "rules/skills.md"
+      },
+      {
+        "file": "project thread",
+        "section": "Joe, 2026-12-09"
+      }
+    ]
+  },
+  {
+    "id": "hp_max",
+    "name": "Maximum HP",
+    "kind": "formula",
+    "summary": "HP = (8 + CON mod) x Vitality level.",
+    "formula": "(8 + mod(constitution)) * vitality",
+    "inputs": [
+      {
+        "name": "constitution"
+      },
+      {
+        "name": "vitality"
+      }
+    ],
+    "status": "canonical",
+    "sources": [
+      {
+        "file": "rules/basics.md",
+        "section": "Special skills"
+      }
+    ]
+  },
+  {
+    "id": "mp_max",
+    "name": "Maximum MP",
+    "kind": "formula",
+    "summary": "MP = (10 + WIS mod) x Willpower level.",
+    "formula": "(10 + mod(wisdom)) * willpower",
+    "inputs": [
+      {
+        "name": "wisdom"
+      },
+      {
+        "name": "willpower"
+      }
+    ],
+    "status": "canonical",
+    "sources": [
+      {
+        "file": "rules/basics.md",
+        "section": "Special skills"
+      }
+    ]
+  },
+  {
+    "id": "armor_class",
+    "name": "Armor class",
+    "kind": "formula",
+    "summary": "AC = 10 + armor bonus + DEX mod.",
+    "formula": "10 + armor_bonus + mod(dexterity)",
+    "inputs": [
+      {
+        "name": "armor_bonus",
+        "description": "Sum of the armor_bonus of equipped items"
+      },
+      {
+        "name": "dexterity"
+      }
+    ],
+    "status": "canonical",
+    "sources": [
+      {
+        "file": "rules/basics.md",
+        "section": "Section 3 - Combat"
+      }
+    ]
+  },
+  {
+    "id": "attack",
+    "name": "Weapon attack",
+    "kind": "procedure",
+    "summary": "Skill check with the weapon's skill vs defender AC; on success deal weapon damage.",
+    "steps": [
+      "Check the attacker holds a weapon item with a skill.",
+      "skill_check(weapon.skill, dc = armor_class(defender)).",
+      "On success: roll weapon.damage, apply attack.damage modifiers, subtract from defender hp."
+    ],
+    "status": "canonical",
+    "sources": [
+      {
+        "file": "rules/basics.md",
+        "section": "Section 3 - Combat"
+      }
+    ]
+  },
+  {
+    "id": "ability_check",
+    "name": "Plain ability check",
+    "kind": "check",
+    "summary": "d20 + ability modifier, no skill. Used only for initiative.",
+    "roll": "1d20",
+    "formula": "roll + mod(ability)",
+    "inputs": [
+      {
+        "name": "ability"
+      }
+    ],
+    "status": "canonical",
+    "tags": [
+      "exception",
+      "initiative_only"
+    ],
+    "sources": [
+      {
+        "file": "project thread",
+        "section": "Joe, 2026-12-09"
+      }
+    ]
+  },
+  {
+    "id": "initiative",
+    "name": "Initiative and turn order",
+    "kind": "procedure",
+    "summary": "Each combatant rolls d20 + DEX mod; act from highest to lowest; tied creatures reroll among themselves.",
+    "steps": [
+      "ability_check(dexterity) for each combatant at the start of the encounter.",
+      "Order turns from highest total to lowest.",
+      "Creatures that tie reroll among themselves only; repeat until no ties remain."
+    ],
+    "status": "canonical",
+    "sources": [
+      {
+        "file": "project thread",
+        "section": "Joe, 2026-12-09"
+      }
+    ]
+  },
+  {
+    "id": "spell_learn",
+    "name": "Learning a spell",
+    "kind": "procedure",
+    "summary": "Needs the school's magic skill, INT >= 10 + spell level, and 3 x level hours of study.",
+    "steps": [
+      "skills['magic.' + spell.school] >= 1",
+      "intelligence >= 10 + spell.level",
+      "Advance calendar by 3 * spell.level hours."
+    ],
+    "status": "canonical",
+    "sources": [
+      {
+        "file": "rules/spells.md"
+      }
+    ]
+  },
+  {
+    "id": "spell_cast_dc",
+    "name": "Casting DC",
+    "kind": "formula",
+    "summary": "Casting check DC = 10 + spell level.",
+    "formula": "10 + level",
+    "inputs": [
+      {
+        "name": "level"
+      }
+    ],
+    "status": "canonical",
+    "sources": [
+      {
+        "file": "rules/basics.md",
+        "section": "Section 4 - Magic"
+      }
+    ]
+  },
+  {
+    "id": "cast_spell",
+    "name": "Casting a spell",
+    "kind": "procedure",
+    "summary": "Spend time and MP, roll the magic skill vs 10 + level; on failure refund MP; targets resist vs the casting roll.",
+    "steps": [
+      "Caster knows the spell and has mp >= spell.mp.",
+      "Spend casting_time and spell.mp.",
+      "skill_check('magic.' + school, dc = spell_cast_dc).",
+      "On failure refund spell.mp and stop.",
+      "For each target with spell.save: skill_check(save.skill, dc = caster's casting total); apply on_success.",
+      "Roll damage or heal and apply; add conditions from spell.applies."
+    ],
+    "status": "canonical",
+    "sources": [
+      {
+        "file": "rules/basics.md",
+        "section": "Section 4 - Magic"
+      },
+      {
+        "file": "rules/spells.md"
+      }
+    ]
+  },
+  {
+    "id": "spell_save_dc",
+    "name": "Spell resistance DC",
+    "kind": "formula",
+    "summary": "A target resisting a spell uses the caster's casting roll total as DC.",
+    "formula": "caster_roll",
+    "inputs": [
+      {
+        "name": "caster_roll"
+      }
+    ],
+    "status": "canonical",
+    "sources": [
+      {
+        "file": "rules/spells.md"
+      }
+    ]
+  },
+  {
+    "id": "spell_study_hours",
+    "name": "Spell study time",
+    "kind": "formula",
+    "summary": "Learning a spell takes 3 x level hours.",
+    "formula": "3 * level",
+    "inputs": [
+      {
+        "name": "level"
+      }
+    ],
+    "status": "canonical",
+    "sources": [
+      {
+        "file": "rules/spells.md"
+      }
+    ]
+  },
+  {
+    "id": "ability_generation",
+    "name": "Ability generation",
+    "kind": "procedure",
+    "summary": "Elite: six rolls of 4d6kh3. Standard: six rolls of 3d6. Assign to fit the concept, then add species bonuses.",
+    "steps": [
+      "Roll 6 x 4d6kh3 (PCs, key NPCs) or 6 x 3d6 (secondary NPCs).",
+      "Assign by concept.",
+      "Apply species ability_bonuses."
+    ],
+    "status": "canonical",
+    "sources": [
+      {
+        "file": "rules/workflows/character_creation.md",
+        "section": "Step 2"
+      }
+    ]
+  },
+  {
+    "id": "xp_budget",
+    "name": "Starting XP budget",
+    "kind": "procedure",
+    "summary": "About 500 XP for a young adult, 1,000 for an experienced adult, 5,000+ for experts and veterans.",
+    "status": "canonical",
+    "sources": [
+      {
+        "file": "rules/workflows/character_creation.md",
+        "section": "Step 1"
+      }
+    ]
+  },
+  {
+    "id": "long_rest",
+    "name": "Long rest",
+    "kind": "procedure",
+    "summary": "8 hours of rest restores all HP and MP and recovers 1 drained point per ability.",
+    "steps": [
+      "Advance the calendar by 8 hours.",
+      "Set hp = hp_max and mp = mp_max.",
+      "Recover drain_recovery points of each drained ability.",
+      "Clear conditions that end on rest."
+    ],
+    "status": "canonical",
+    "sources": [
+      {
+        "file": "project thread",
+        "section": "Joe, 2026-12-09"
+      }
+    ],
+    "formula": "8"
+  },
+  {
+    "id": "untrained_penalty",
+    "name": "Untrained penalty",
+    "kind": "formula",
+    "formula": "-5",
+    "summary": "-5 to a check with a level-0 skill that does not allow level 0.",
+    "status": "canonical",
+    "sources": [
+      {
+        "file": "project thread",
+        "section": "Joe, 2026-12-09"
+      }
+    ]
+  },
+  {
+    "id": "advantage",
+    "name": "Advantage",
+    "kind": "procedure",
+    "roll": "2d20kh1",
+    "summary": "Roll 2d20 and keep the higher. Advantage and disadvantage together cancel out; several sources do not stack.",
+    "steps": [
+      "Collect advantage and disadvantage sources for the roll.",
+      "If both are present, roll normally.",
+      "Advantage only: roll 2d20, keep the higher.",
+      "Several sources of the same kind count once."
+    ],
+    "status": "canonical",
+    "sources": [
+      {
+        "file": "project thread",
+        "section": "Joe, 2026-12-09"
+      }
+    ]
+  },
+  {
+    "id": "disadvantage",
+    "name": "Disadvantage",
+    "kind": "procedure",
+    "roll": "2d20kl1",
+    "summary": "Roll 2d20 and keep the lower. Cancels out with advantage; several sources do not stack.",
+    "status": "canonical",
+    "sources": [
+      {
+        "file": "project thread",
+        "section": "Joe, 2026-12-09"
+      }
+    ]
+  },
+  {
+    "id": "turn_structure",
+    "name": "A turn",
+    "kind": "procedure",
+    "summary": "On its turn a creature takes one action and one movement, or two movements.",
+    "steps": [
+      "action + movement",
+      "or movement + movement"
+    ],
+    "status": "canonical",
+    "sources": [
+      {
+        "file": "project thread",
+        "section": "Joe, 2026-12-09"
+      }
+    ]
+  },
+  {
+    "id": "dying",
+    "name": "Dying and death",
+    "kind": "procedure",
+    "summary": "At 0 HP or less a creature is unconscious and dying. It dies at negative HP equal to its CON score.",
+    "steps": [
+      "If hp <= 0: add conditions unconscious and dying.",
+      "If hp <= death_threshold: the creature is dead.",
+      "Healing above 0 HP removes dying and unconscious."
+    ],
+    "status": "canonical",
+    "sources": [
+      {
+        "file": "project thread",
+        "section": "Joe, 2026-12-09"
+      }
+    ]
+  },
+  {
+    "id": "death_threshold",
+    "name": "Death threshold",
+    "kind": "formula",
+    "formula": "0 - constitution",
+    "inputs": [
+      {
+        "name": "constitution",
+        "description": "Effective CON score"
+      }
+    ],
+    "summary": "A creature dies when its HP reaches minus its CON score.",
+    "status": "canonical",
+    "sources": [
+      {
+        "file": "project thread",
+        "section": "Joe, 2026-12-09"
+      }
+    ]
+  },
+  {
+    "id": "spell_learn_margin",
+    "name": "Spell learning requirement",
+    "kind": "formula",
+    "formula": "intelligence - (10 + level)",
+    "inputs": [
+      {
+        "name": "intelligence"
+      },
+      {
+        "name": "level",
+        "description": "Spell level"
+      }
+    ],
+    "summary": "A spell can be learned when INT - (10 + spell level) >= 0.",
+    "status": "canonical",
+    "sources": [
+      {
+        "file": "rules/spells.md"
+      }
+    ]
+  },
+  {
+    "id": "drain_recovery",
+    "name": "Drain recovery",
+    "kind": "formula",
+    "formula": "1",
+    "summary": "Each long rest recovers 1 drained point per ability; magic can restore more.",
+    "status": "canonical",
+    "sources": [
+      {
+        "file": "project thread",
+        "section": "Joe, 2026-12-09"
+      }
+    ]
+  }
+]

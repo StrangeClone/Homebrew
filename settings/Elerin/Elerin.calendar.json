@@ -1,0 +1,61 @@
+{
+    "year_len": 359,
+    "n_months": 12,
+    "months": [
+        "Year's Midnight",
+        "Snow Hand",
+        "Melting Ice",
+        "Year's Sunrise",
+        "Reborn",
+        "Shining Sky",
+        "Year's Noon",
+        "Warm Hug",
+        "Falling",
+        "Year's Dawn",
+        "Cold Touch",
+        "Frozen Sigil"
+    ],
+    "month_len": {
+        "Year's Midnight": 30,
+        "Snow Hand": 30,
+        "Melting Ice": 30,
+        "Year's Sunrise": 30,
+        "Reborn": 30,
+        "Shining Sky": 30,
+        "Year's Noon": 30,
+        "Warm Hug": 30,
+        "Falling": 30,
+        "Year's Dawn": 30,
+        "Cold Touch": 30,
+        "Frozen Sigil": 29
+    },
+    "week_len": 6,
+    "weekdays": [
+        "Day of Void",
+        "Day of Wolf",
+        "Day of Hawk",
+        "Day of Snake",
+        "Day of Bull",
+        "Day of Sun"
+    ],
+    "n_moons": 4,
+    "moons": [
+        "Wolf",
+        "Hawk",
+        "Snake",
+        "Bull"
+    ],
+    "lunar_cyc": {
+        "Wolf": 32,
+        "Hawk": 18,
+        "Snake": 24,
+        "Bull": 64
+    },
+    "lunar_shf": {
+        "Wolf": 2,
+        "Hawk": 3,
+        "Snake": 5,
+        "Bull": 7
+    },
+    "first_day": 5
+}
