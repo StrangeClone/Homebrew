@@ -4,8 +4,9 @@
   "summary": "Four rival spirits revered since the Ancient Era, living on the four moons.",
   "members": [
     "ancient_wolf",
-    "ancient_hawk"
+    "ancient_hawk",
+    "ancient_bull",
+    "ancient_snake"
   ],
-  "description": "The four Ancient Gods are spirits, whose presence dates back to the Ancient Era. Supposedly, they were the first beigns revered as gods by mortals on Elerin. They are rivals, they love freedom and wilderness, they have their residences on the four moons of Elerin.",
-  "gm_notes": "Members still without their own entry: the Ancient Snake and the Ancient Bull (named in the calendar)."
+  "description": "The four Ancient Gods are spirits, whose presence dates back to the Ancient Era. Supposedly, they were the first beigns revered as gods by mortals on Elerin. They are rivals, that usually stay away one from each other unless some great threat requires them to put aside their differences and join forces.They love freedom and wilderness, they have their residences on the four moons of Elerin. Among all the spirits of the planet, they are the only ones powerful enough to be known by nearly all the cultures, since they have explored all of it and they are all powerful enough to be remembered by all those they met."
 }

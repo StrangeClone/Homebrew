@@ -36,6 +36,8 @@ async def main() -> None:
 
                 assert not (await call("get_state"))["ok"]
                 r = await call("new_campaign", id="e2e", setting="Elerin", party=["kasaa"], seed=5,
+                               description="End-to-end test campaign.",
+                               scenario="Kasaa meets two bandits on the road.",
                                year=1200, month=1, day=1)
                 assert r["ok"] and (campaigns / "e2e" / "campaign.json").is_file()
                 assert (await call("instantiate_template", template="bandit", count=2))["ok"]

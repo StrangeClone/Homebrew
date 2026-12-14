@@ -193,6 +193,8 @@ def attack(attacker: "Creature", defender: "Creature", roller: "DiceRoller", wea
         result.damage_rolls = rolls
         result.damage = defender.take_damage(max(0, sum(r.total for r in rolls)))
         result.defender_hp = defender.state.hp
+    defender.end_conditions("attacked")  # hit or miss: e.g. an unaware target now knows about the attacker
+    if check.success:
         result.defender_conditions = defender.condition_ids()
     attacker.end_conditions("attacks")
     return result

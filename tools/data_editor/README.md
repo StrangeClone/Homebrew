@@ -41,10 +41,15 @@ Schema checking is optional. With `pip install jsonschema referencing` (the same
   entry comes from (`core` or the setting), whether a setting entry **overrides** a core one, and which
   core entries are **hidden** in that setting.
 - **Browse and search** each kind on the left. Spells are grouped by school, and items and creatures by kind.
+- **Read** an entry formatted like a rulebook page (the default view): a spell shows its school and
+  level, then MP, casting time, range, duration and save, then the effect. A creature shows HP/MP/AC
+  (computed by `homebrew_rules`), its ability table, skills, techniques and equipment, then its bio.
+  Deities, eras, articles and the calendar each get a layout of their own. Names of other entries
+  (skills, species, pantheons...) are links that open them.
 - **Edit with a form** that the JSON Schema builds: drop-downs for fixed choices, checkboxes for tags,
   number fields, add/remove/reorder for lists, and key/value rows for maps such as abilities and skills.
   Fields that refer to other data (skill, school, species, item ids...) suggest the ids that exist.
-  The **JSON** tab shows the raw entry if you'd rather type it.
+  The **Form** and **JSON** tabs switch views; **JSON** shows the raw entry if you'd rather type it.
 - **Create** a new entry with **+ New**. When a setting is selected, you choose whether it goes in core
   (every setting) or only in that setting. **Duplicate** starts a new entry from a copy of the one you have open.
 - **Customize for <setting>** saves a copy of a core entry in the setting, so the setting can change it

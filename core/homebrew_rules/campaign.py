@@ -3,7 +3,7 @@
 Folder layout::
 
     <campaign>/
-      campaign.json      setting, party, seed, roll counter, clock
+      campaign.json      setting, description, starting scenario, party, seed, roll counter, clock
       creatures/         sheets created or changed in this campaign (template instances, advanced PCs)
       state/<id>.json    runtime state of each creature
       encounter.json     only during a fight
@@ -31,7 +31,7 @@ from .creature import Creature, CreatureSheet, CreatureState
 from .dice import DiceRoller
 from .errors import InvalidAction, NotFound, RulesError
 from .magic import slug
-from .ruleset import DEFAULT_DATA_DIR, DEFAULT_SETTINGS_DIR, Ruleset
+from .ruleset import DEFAULT_DATA_DIR, DEFAULT_SETTINGS_DIR, Ruleset, find_setting_dir
 from .skills import ability_check, skill_check
 
 
@@ -60,6 +60,14 @@ def _diff(before, after) -> dict:
     return {k: [before.get(k), after.get(k)] for k in sorted(set(before) | set(after)) if before.get(k) != after.get(k)}
 
 
+#: Longest description and starting scenario (characters), as in ``campaign.schema.json``.
+STORY_LIMITS = {"description": 600, "scenario": 1000}
+STORY_HELP = {
+    "description": "what the campaign is about in a few sentences (premise, tone, the party's goal)",
+    "scenario": "where the party starts, what is happening and what draws them in",
+}
+
+
 @dataclass
 class Transaction:
     tool: str
@@ -67,6 +75,8 @@ class Transaction:
     summary: str = ""
     secret: bool = False
     extra: dict = field(default_factory=dict)
+    #: file changes made outside the creature cache (``undo`` writes them itself): ``{rel: (before, after)}``
+    files: dict = field(default_factory=dict)
 
 
 class CampaignLocked(RulesError):
@@ -98,11 +108,38 @@ class Campaign:
     @classmethod
     def create(cls, folder: str | Path, campaign_id: str, setting: str, party: Iterable[str] = (),
                seed: int | None = None, clock: dict | None = None, name: str = "",
-               house_rules: dict | None = None, data_dir=None, settings_dir=None, lock: bool = True) -> "Campaign":
+               house_rules: dict | None = None, data_dir=None, settings_dir=None, lock: bool = True,
+               description: str = "", scenario: str = "") -> "Campaign":
+        """``description`` (what the campaign is about) and ``scenario`` (how it starts) are required."""
         folder = Path(folder)
         if (folder / "campaign.json").exists():
             raise InvalidAction(f"a campaign already exists in {folder}")
-        meta = {"id": campaign_id, "name": name or campaign_id, "setting": setting, "packages": [],
+        description, scenario = (description or "").strip(), (scenario or "").strip()
+        for label, text, limit in (("description", description, STORY_LIMITS["description"]),
+                                   ("scenario", scenario, STORY_LIMITS["scenario"])):
+            if not text:
+                raise InvalidAction(f"a new campaign needs a {label}: " + STORY_HELP[label])
+            if len(text) > limit:
+                raise InvalidAction(f"the {label} is {len(text)} characters; keep it under {limit}")
+        settings_root = Path(settings_dir) if settings_dir else DEFAULT_SETTINGS_DIR
+        setting_dir = find_setting_dir(settings_root, setting)
+        if setting_dir is None:
+            available = sorted(p.name for p in settings_root.iterdir() if p.is_dir()) if settings_root.is_dir() else []
+            err = NotFound("setting", setting, available)
+            if available and not err.details.get("did_you_mean"):
+                err.message += f" (available: {', '.join(available)})"
+                err.args = (err.message,)
+            raise err
+        setting = setting_dir.name
+        if not clock:
+            try:
+                calendar = Calendar.load(settings_root, setting)
+            except InvalidAction:
+                calendar = None  # a setting without a calendar: no clock
+            if calendar is not None:
+                clock = GameTime.create(calendar, 1, 1, 1, 8, 0).to_dict()
+        meta = {"id": campaign_id, "name": name or campaign_id, "setting": setting,
+                "description": description, "scenario": scenario, "packages": [],
                 "party": list(party), "seed": seed if seed is not None else random.SystemRandom().randrange(2**31),
                 "roll_counter": 0, "event_counter": 0}
         if clock:
@@ -113,9 +150,18 @@ class Campaign:
         (folder / "state").mkdir(exist_ok=True)
         campaign = cls(folder, data_dir, settings_dir, lock)
         with campaign.action("new_campaign", {"id": campaign_id, "party": list(party)}) as tx:
+            members, made = [], []
             for cid in party:
-                campaign.creature(cid)
-            tx.summary = f"campaign {campaign_id} created in {setting}"
+                template = campaign._template_id(cid)
+                if template:
+                    [cid] = campaign._make_instances(template)
+                    made.append(cid)
+                else:
+                    campaign.creature(cid)
+                members.append(cid)
+            campaign.meta["party"] = members
+            tx.summary = f"campaign {campaign_id} created in {setting}" + \
+                         (f" ({', '.join(made)} made from template)" if made else "")
         return campaign
 
     def _acquire_lock(self) -> None:
@@ -209,18 +255,58 @@ class Campaign:
             raise InvalidAction("a creature id is needed")
         if cid not in self._creatures:
             sheet, origin = self._find_sheet(cid)
+            state_data = self._remember(f"state/{_file_id(cid)}.json")
+            if origin != "campaign" and sheet.kind == "template" and not state_data:
+                raise InvalidAction(f"{cid} is a template, not a creature: use instantiate_template('{sheet.id}') "
+                                    f"to make {sheet.id}#1, {sheet.id}#2...")
             if origin != "campaign":
                 self._originals.setdefault(f"creatures/{_file_id(cid)}.json", None)
-            state_data = self._remember(f"state/{_file_id(cid)}.json")
             state = CreatureState.from_dict(state_data) if state_data else None
             creature = Creature(sheet, state, self.ruleset)
             creature._origin = origin
             creature._sheet_at_load = sheet.to_dict()
+            creature._rules_sheet = sheet.to_dict() if origin == "rules" else None
             self._creatures[cid] = creature
         return self._creatures[cid]
 
     def creatures(self, ids: Iterable[str]) -> list[Creature]:
         return [self.creature(i) for i in ids]
+
+    def _template_id(self, cid: str) -> str | None:
+        """The template's id if ``cid`` names a rules template (``kind: template``) with no state in this
+        campaign, else ``None``."""
+        try:
+            sheet, origin = self._find_sheet(cid.strip())
+        except NotFound:
+            return None
+        if origin != "rules" or sheet.kind != "template":
+            return None
+        if (self.folder / "state" / f"{_file_id(cid.strip())}.json").is_file():
+            return None  # an old campaign that already uses the template as a creature
+        return sheet.id
+
+    def _make_instances(self, template: str, count: int = 1, name: str | None = None) -> list[str]:
+        """Creates ``template#n`` creatures (inside an action). Returns their ids."""
+        made = []
+        existing = {p.stem for p in (self.folder / "creatures").glob(f"{template}-*.json")}
+        existing |= {_file_id(cid) for cid in self._creatures}
+        n = 1
+        for _ in range(count):
+            while f"{template}-{n}" in existing:
+                n += 1
+            existing.add(f"{template}-{n}")
+            cid = f"{template}#{n}"
+            data = dict(self.ruleset.templates[template], id=cid, kind="npc", template=template)
+            data["name"] = f"{name or data['name']}" + (f" {n}" if count > 1 or not name else "")
+            creature = Creature(CreatureSheet.from_dict(data), None, self.ruleset)
+            creature._origin = "campaign"
+            creature._sheet_at_load = {}
+            creature._rules_sheet = None
+            self._originals.setdefault(f"creatures/{_file_id(cid)}.json", None)
+            self._originals.setdefault(f"state/{_file_id(cid)}.json", None)
+            self._creatures[cid] = creature
+            made.append(cid)
+        return made
 
     def known_creatures(self) -> list[str]:
         ids = {p.stem.replace("-", "#") for p in (self.folder / "state").glob("*.json")}
@@ -276,6 +362,9 @@ class Campaign:
             before = self._originals.get(rel, _read_json(self.folder / rel))
             if json.dumps(before, sort_keys=True) != json.dumps(after, sort_keys=True):
                 changed[rel] = (before, after)
+        for rel, (before, after) in tx.files.items():
+            if rel not in changed and json.dumps(before, sort_keys=True) != json.dumps(after, sort_keys=True):
+                changed[rel] = (before, after)
         for rel, (_, after) in changed.items():
             path = self.folder / rel
             if after is None:
@@ -291,9 +380,13 @@ class Campaign:
             entry["secret"] = True
         with open(self.folder / "log.jsonl", "a", encoding="utf-8") as f:
             f.write(json.dumps(entry, ensure_ascii=False) + "\n")
+        # a rules sheet copied into the campaign for the first time is reported against the rules sheet,
+        # so only the fields that changed show (not the whole sheet as new)
+        report_before = {f"creatures/{_file_id(cid)}.json": c._rules_sheet for cid, c in self._creatures.items()
+                         if getattr(c, "_rules_sheet", None) is not None}
         self.last_event = {
             "event": n, "rolls": [] if tx.secret else rolls,
-            "changes": {rel: _diff(b, a) for rel, (b, a) in changed.items()
+            "changes": {rel: _diff(report_before.get(rel, b) if b is None else b, a) for rel, (b, a) in changed.items()
                         if rel != "campaign.json" and isinstance(b or a, dict)},
         }
         # the files now on disk are the 'before' of the next action
@@ -319,6 +412,7 @@ class Campaign:
             raise InvalidAction("nothing to undo")
         counter = self.roller.counter
         for e in targets:
+            written = {}
             for rel, change in e["files"].items():
                 if rel == "campaign.json":
                     restored = dict(change["before"] or {})
@@ -329,6 +423,7 @@ class Campaign:
                             self.meta.pop(key, None)
                     continue
                 path = self.folder / rel
+                written[rel] = (_read_json(path), change["before"])
                 if change["before"] is None:
                     path.unlink(missing_ok=True)
                 else:
@@ -337,7 +432,10 @@ class Campaign:
             self.roller.counter = counter
             with self.action("undo", {"undoes": e["n"], "restored": sorted(e["files"])}) as tx:
                 tx.summary = f"undid event {e['n']} ({e['tool']}: {e.get('summary', '')})"
+                tx.files = written  # logged, so validate sees the restored files as the last change
         self._reset_cache()
+        if getattr(self, "last_event", None):
+            self.last_event["changes"] = {}
         return self._result(f"undid {len(targets)} action(s): " + "; ".join(e.get("summary") or e["tool"] for e in targets))
 
     # ------------------------------------------------------------------ results
@@ -448,14 +546,22 @@ class Campaign:
                     c.end_conditions("rest")
                     c.end_conditions("healed_above_zero")
                 lines.append(c.summary())
-            self._advance_clock(hours=hours)
+            moved = self._advance_clock(hours=hours)
             tx.summary = ("Long rest: " if long_rest else f"Short rest ({hours} h): ") + "; ".join(lines)
-        return self._result(tx.summary, **({"time": self.clock_text()} if self.clock else {}))
+        extra = {"time": self.clock_text()} if moved else {"notes": [self._no_clock_note(hours)]}
+        return self._result(tx.summary, **extra)
 
-    def _advance_clock(self, **delta) -> None:
-        if self.clock:
-            minutes = int(round(delta.pop("hours", 0) * 60)) + delta.pop("minutes", 0)
-            self.meta["clock"] = self.clock.advance(self.calendar, minutes=minutes, **delta).to_dict()
+    def _no_clock_note(self, hours: float) -> str:
+        return f"the campaign has no clock, so the {hours:g} h were not tracked (set one with clock action=set)"
+
+
+    def _advance_clock(self, **delta) -> bool:
+        """Moves the clock; ``False`` if the campaign has no clock (nothing moved)."""
+        if not self.clock:
+            return False
+        minutes = int(round(delta.pop("hours", 0) * 60)) + delta.pop("minutes", 0)
+        self.meta["clock"] = self.clock.advance(self.calendar, minutes=minutes, **delta).to_dict()
+        return True
 
     def set_clock(self, year: int, month: int | str, day: int, hour: int = 0, minute: int = 0) -> dict:
         with self.action("set_clock", {"year": year, "month": month, "day": day, "hour": hour, "minute": minute}) as tx:
@@ -533,9 +639,18 @@ class Campaign:
             raise InvalidAction("there is no encounter running")
         with self.action("encounter_end", {}) as tx:
             enc = self._encounter
+            ended = []
+            for cid in enc.order():
+                c = self.creature(cid)
+                for cond in list(c.state.conditions):  # round timers mean nothing outside a fight
+                    if cond.expires_round is not None:
+                        c.remove_condition(cond.id)
+                        ended.append(f"{cid} no longer {cond.id}")
+                ended += [f"{cid} no longer {x}" for x in c.end_conditions("encounter_end")]
             lines = [self.creature(cid).summary() for cid in enc.order()]
             self._encounter = None
-            tx.summary = f"Encounter over after {enc.round} round(s). " + "; ".join(lines)
+            tx.summary = f"Encounter over after {enc.round} round(s). " + "; ".join(lines) + \
+                         (f" ({'; '.join(ended)})" if ended else "")
         return self._result(tx.summary)
 
     # ---- inventory ----
@@ -604,9 +719,9 @@ class Campaign:
         with self.action("learn_spell", {"who": who, "spell": spell}) as tx:
             c = self.creature(who)
             check = magic.learn_spell(c, self.ruleset.spell(spell))
-            self._advance_clock(hours=check.study_hours)
+            moved = self._advance_clock(hours=check.study_hours)
             tx.summary = f"{c.name} learns {check.spell.name} after {check.study_hours} h of study"
-        return self._result(tx.summary)
+        return self._result(tx.summary, **({} if moved else {"notes": [self._no_clock_note(check.study_hours)]}))
 
     def instantiate(self, template: str, count: int = 1, name: str | None = None) -> dict:
         if template not in self.ruleset.templates:
@@ -614,25 +729,8 @@ class Campaign:
         if not 1 <= count <= 50:
             raise InvalidAction("count must be between 1 and 50")
         with self.action("instantiate_template", {"template": template, "count": count, "name": name}) as tx:
-            made = []
-            existing = {p.stem for p in (self.folder / "creatures").glob(f"{template}-*.json")}
-            n = 1
-            for _ in range(count):
-                while f"{template}-{n}" in existing:
-                    n += 1
-                existing.add(f"{template}-{n}")
-                cid = f"{template}#{n}"
-                data = dict(self.ruleset.templates[template], id=cid, kind="npc", template=template)
-                data["name"] = f"{name or data['name']}" + (f" {n}" if count > 1 or not name else "")
-                sheet = CreatureSheet.from_dict(data)
-                creature = Creature(sheet, None, self.ruleset)
-                creature._origin = "campaign"
-                creature._sheet_at_load = {}
-                self._originals.setdefault(f"creatures/{_file_id(cid)}.json", None)
-                self._originals.setdefault(f"state/{_file_id(cid)}.json", None)
-                self._creatures[cid] = creature
-                made.append(f"{cid} ({creature.summary()})")
-            tx.summary = "Created " + "; ".join(made)
+            made = self._make_instances(template, count, name)
+            tx.summary = "Created " + "; ".join(f"{cid} ({self._creatures[cid].summary()})" for cid in made)
         return self._result(tx.summary)
 
     def add_creature(self, sheet: dict, join_party: bool = False) -> dict:
@@ -665,11 +763,16 @@ class Campaign:
                 party.remove(cid)
                 tx.summary = f"{cid} leaves the party"
             else:
-                self.creature(cid)
-                if cid in party:
-                    raise InvalidAction(f"{cid} is already in the party")
+                template = self._template_id(cid)
+                if template:
+                    [cid] = self._make_instances(template)
+                    tx.summary = f"{cid} (made from template {template}) joins the party"
+                else:
+                    self.creature(cid)
+                    if cid in party:
+                        raise InvalidAction(f"{cid} is already in the party")
+                    tx.summary = f"{cid} joins the party"
                 party.append(cid)
-                tx.summary = f"{cid} joins the party"
         return self._result(tx.summary, party=list(self.meta["party"]))
 
     def roll(self, dice: str, reason: str = "") -> dict:
@@ -727,9 +830,18 @@ class Campaign:
             if not (self.folder / "state" / f"{_file_id(cid)}.json").is_file():
                 problems.append(f"party member {cid} has no state file")
         last_after: dict[str, object] = {}
-        for entry in self.log():
-            for rel, change in entry.get("files", {}).items():
+        entries = self.log()
+        by_n = {e.get("n"): e for e in entries}
+        for entry in entries:
+            files = entry.get("files", {})
+            for rel, change in files.items():
                 last_after[rel] = change.get("after")
+            if entry.get("tool") == "undo":
+                # logs written before undo recorded its files: the undone entry's 'before' is the last change
+                undone = by_n.get(entry.get("args", {}).get("undoes"), {})
+                for rel, change in undone.get("files", {}).items():
+                    if rel not in files:
+                        last_after[rel] = change.get("before")
         for rel, after in last_after.items():
             if rel == "campaign.json":
                 continue

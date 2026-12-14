@@ -377,6 +377,18 @@ class Store:
             self._write(path, content)
             return content
 
+    def derived(self, sheet: dict, setting: str | None) -> dict:
+        """HP, MP and AC of a creature sheet, computed by homebrew_rules (never stored in the file)."""
+        sys.path.insert(0, str(self.core_dir))
+        try:
+            from homebrew_rules import Ruleset, derived_stats  # noqa: WPS433
+            rs = Ruleset(data_dir=self.data_dir, settings_dir=self.settings_dir, setting=setting)
+            return {"stats": derived_stats(sheet, rs)}
+        except Exception as exc:
+            return {"error": f"{type(exc).__name__}: {exc}"}
+        finally:
+            sys.path.remove(str(self.core_dir))
+
     def check_setting(self, setting: str | None) -> dict:
         """Load the whole layered ruleset with the real library and report what it says."""
         problems: list[str] = []
@@ -538,6 +550,8 @@ class Handler(BaseHTTPRequestHandler):
                 if err and not b.get("force"):
                     return self._json({"error": err, "invalid": True}, HTTPStatus.BAD_REQUEST)
                 self._json(s.save(b["kind"], b["data"], b.get("setting") or None, b.get("file"), b.get("index")))
+            elif url.path == "/api/derived":
+                self._json(s.derived(b["data"], b.get("setting") or None))
             elif url.path == "/api/delete":
                 s.delete(b["file"], b.get("index"))
                 self._json({"ok": True})
@@ -585,6 +599,7 @@ def install_launcher() -> None:
 def free_port(preferred: int) -> int:
     for port in (preferred, 0):
         with socket.socket() as sock:
+            sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)   # like the server itself
             try:
                 sock.bind(("127.0.0.1", port))
                 return sock.getsockname()[1]

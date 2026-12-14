@@ -6,7 +6,9 @@
   "type": "object",
   "required": [
     "id",
-    "setting"
+    "setting",
+    "description",
+    "scenario"
   ],
   "additionalProperties": false,
   "properties": {
@@ -18,6 +20,18 @@
     },
     "setting": {
       "type": "string"
+    },
+    "description": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 600,
+      "description": "What the campaign is about, in a few sentences: premise, tone, the party's goal."
+    },
+    "scenario": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1000,
+      "description": "The starting scenario: where the party is, what is happening and what hooks them in."
     },
     "packages": {
       "type": "array",
@@ -44,7 +58,9 @@
     "party": {
       "type": "array",
       "items": {
-        "$ref": "common.schema.json#/$defs/id"
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_]*(#[0-9]+)?$",
+        "description": "Creature id, e.g. kasaa or bandit#1 (a template instance)."
       }
     },
     "seed": {

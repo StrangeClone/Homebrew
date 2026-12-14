@@ -9,20 +9,27 @@ from homebrew_rules import InvalidAction  # noqa: E402
 from homebrew_rules.characters import normalize_sheet  # noqa: E402
 
 
-def new_campaign(id: str, setting: str, party: list[str], seed: int | None = None, name: str = "",
+def new_campaign(id: str, setting: str, party: list[str], description: str, scenario: str,
+                 seed: int | None = None, name: str = "",
                  year: int | None = None, month: int | str | None = None, day: int | None = None,
                  hour: int = 8, minute: int = 0) -> str:
-    """Creates and opens a campaign: id (e.g. kasaa_solo), setting, party (creature ids), optional
-    RNG seed and start date (year, month, day, hour, minute)."""
+    """Creates and opens a campaign: id (e.g. kasaa_solo), setting, party (creature ids; a template such as
+    bandit joins as bandit#1), description (premise, tone, goal; <=600 chars), scenario (where and how the
+    party starts; <=1000 chars), optional RNG seed and start date (year, month, day, hour, minute; default:
+    day 1 of the first month of year 1, 08:00)."""
     def run():
         ids = id_list(party)
         if isinstance(ids, str) or not ids:
             raise InvalidAction("party needs one or more creature ids")
-        camp = current().create(id, setting, ids, seed, name)
-        if year is not None and month is not None and day is not None:
+        date = (year, month, day)
+        if any(v is not None for v in date) and None in date:
+            raise InvalidAction("a start date needs year, month and day (or none of them for the default)")
+        camp = current().create(id, setting, ids, seed, name, description, scenario)
+        if year is not None:
             camp.set_clock(year, month, day, hour, minute)
         state = camp.state("party")
-        out = {"ok": True, "campaign": camp.meta["id"], "folder": str(camp.folder), "summary": state["summary"]}
+        out = {"ok": True, "campaign": camp.meta["id"], "setting": camp.setting, "party": camp.meta["party"],
+               "folder": str(camp.folder), "summary": state["summary"]}
         if "time" in state:
             out["time"] = state["time"]
         return out

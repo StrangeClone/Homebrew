@@ -9,7 +9,7 @@ from homebrew_rules.lookup import lookup
 
 @pytest.fixture
 def camp(tmp_path):
-    c = Campaign.create(tmp_path / "camp", "test", "Elerin", party=["kasaa"], seed=7,
+    c = Campaign.create(tmp_path / "camp", "test", "Elerin", party=["kasaa"], seed=7, description="A test campaign.", scenario="The party wakes up at a crossroads.",
                         clock={"year": 1200, "month": 1, "day": 1, "minute": 8 * 60})
     yield c
     c.close()

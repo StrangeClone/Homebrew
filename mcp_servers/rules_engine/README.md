@@ -41,7 +41,7 @@ Example client entry (Claude Desktop style):
 
 | Tool | Does |
 |---|---|
-| `open_campaign(id)` | Opens a campaign; no id lists them |
+| `open_campaign(id)` | Opens a campaign (with its description and starting scenario); no id lists them |
 | `get_state(who)` | HP, MP, AC, conditions, weapon for an id, `party`, `encounter` or `all` |
 | `check(who, skill, dc, ...)` | Skill check (-5 untrained); `skill="initiative"`; `secret=True` hides the numbers |
 | `attack(attacker, defender, ...)` | Weapon skill vs AC, damage, Sneak Attack; `damage="1d6"` as a GM ruling |
@@ -74,7 +74,7 @@ Actions taken out of turn during an encounter are allowed (reactions, GM decisio
 
 ## Campaign folder
 
-`Homebrew/campaigns/<id>/` holds `campaign.json` (setting, party, seed, clock), `state/` (HP, MP,
+`Homebrew/campaigns/<id>/` holds `campaign.json` (setting, description, starting scenario, party, seed, clock), `state/` (HP, MP,
 conditions, inventory per creature), `creatures/` (campaign-only sheets and changed sheets),
 `encounter.json` and `log.jsonl` (every action with its rolls and before/after, used by `undo`).
 Sheets in `core/data/creatures` and `settings/<setting>/data/creatures` are never modified.

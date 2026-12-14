@@ -83,6 +83,29 @@ nav .count { color: var(--muted); font-size: 12px; }
 dialog { border: 1px solid var(--line); border-radius: 10px; padding: 18px 20px; max-width: 640px; width: 90vw; }
 dialog::backdrop { background: rgba(0,0,0,.25); }
 dialog ul { padding-left: 18px; max-height: 50vh; overflow: auto; }
+.reader { max-width: 820px; padding: 4px 0 30px; font-size: 15px; line-height: 1.6; }
+.reader h1 { font-family: Georgia, "Times New Roman", serif; font-size: 30px; margin: 4px 0 0; font-weight: 600; }
+.reader .sub { font-style: italic; color: var(--accent); margin: 2px 0 10px; }
+.reader .lead { font-size: 16px; color: #4d453b; border-left: 3px solid var(--accent-soft); padding-left: 12px; margin: 10px 0 16px; }
+.reader .aka { color: var(--muted); font-style: italic; margin: 0 0 10px; }
+.reader .stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 6px 18px; margin: 12px 0; padding: 10px 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
+.reader .stat .k { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+.reader .stat .v { font-weight: 550; }
+.reader .rsec h3 { font-family: Georgia, serif; font-size: 18px; margin: 18px 0 4px; border-bottom: 1px solid var(--line); padding-bottom: 2px; }
+.reader .rsec.gm { background: #fbf3e6; border: 1px dashed #d9b98a; border-radius: 8px; padding: 2px 14px 6px; margin-top: 20px; }
+.reader .rsec.gm h3 { border: none; }
+.reader .prose p { margin: 6px 0; }
+.reader blockquote { border-left: 3px solid var(--line); margin: 6px 0; padding: 0 14px; color: #3f382f; font-style: italic; }
+.reader .rtable { border-collapse: collapse; margin: 6px 0; }
+.reader .rtable th, .reader .rtable td { border: 1px solid var(--line); padding: 3px 12px; text-align: center; }
+.reader .rtable th { background: var(--panel); font-weight: 600; font-size: 13px; }
+.reader .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.reader .chip { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 0 10px; }
+.reader dl.traits dt { font-weight: 650; margin-top: 8px; }
+.reader dl.traits dd { margin: 0 0 4px 0; }
+.reader .muted, .muted { color: var(--muted); font-weight: 400; }
+.reader a.ref { color: var(--accent); cursor: pointer; text-decoration: underline dotted; }
+.reader pre.formula { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; }
 nav .section { padding: 12px 14px 4px; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
 .md-tools { display: flex; justify-content: flex-end; margin-top: -2px; }
 .md-preview { border: 1px dashed var(--line); border-radius: 6px; padding: 4px 12px; background: #fff; margin-top: 4px; }
@@ -145,7 +168,7 @@ async function api(path, body) {
 
 const S = {
   meta: null, setting: localStorage.getItem("hb.setting") || "", kind: localStorage.getItem("hb.kind") || "spells",
-  catalog: {}, removed: {}, schemas: {}, cur: null, view: "form", search: "",
+  catalog: {}, removed: {}, schemas: {}, cur: null, view: localStorage.getItem("hb.view") || "read", search: "",
 };
 // cur = {kind, layer: "core"|"setting", file, index, data, original, dirty, row}
 
@@ -291,6 +314,7 @@ async function newEntry() {
   // handy defaults: every ability at 10 for a new creature
   if (data.abilities && typeof data.abilities === "object" && !Object.keys(data.abilities).length)
     for (const a of (S.catalog.abilities || []).filter(r => !r.removed)) data.abilities[a.id] = 10;
+  if (S.view === "read") S.view = "form";
   S.cur = {kind, layer: where, file: null, index: null, data, original: null, dirty: true,
     row: kind === "calendar" ? {name: `${S.setting} calendar`} : null};
   await renderEditor(); renderRows();
@@ -333,6 +357,7 @@ async function renderEditor() {
       r.overrides ? h("button", {onclick: openCore}, "Open core version") : null,
       c.file ? h("button", {class: "danger", onclick: del}, "Delete") : null,
       h("div", {class: "tabs"},
+        h("button", {class: S.view === "read" ? "on" : "", onclick: () => switchView("read"), title: "Read the entry, formatted"}, "Read"),
         h("button", {class: S.view === "form" ? "on" : "", onclick: () => switchView("form")}, "Form"),
         h("button", {class: S.view === "json" ? "on" : "", onclick: () => switchView("json")}, "JSON"))),
     h("div", {id: "msg"}));
@@ -357,6 +382,7 @@ function renderBody(schema) {
     body.replaceChildren(ta);
     return;
   }
+  if (S.view === "read") return renderRead(body, schema);
   if (!schema) {
     body.replaceChildren(h("p", {class: "msg info"}, "No schema found for this kind; edit it in the JSON view."));
     return;
@@ -365,10 +391,10 @@ function renderBody(schema) {
 }
 
 function switchView(v) {
-  if (S.view === "json" && v === "form") {
-    const ta = $("#json"); if (ta && ta.classList.contains("bad")) { note("bad", "Fix the JSON before going back to the form."); return; }
+  if (S.view === "json" && v !== "json") {
+    const ta = $("#json"); if (ta && ta.classList.contains("bad")) { note("bad", "Fix the JSON before leaving this view."); return; }
   }
-  S.view = v; renderEditor();
+  S.view = v; localStorage.setItem("hb.view", v); renderEditor();
 }
 
 function rerender() {
@@ -770,6 +796,198 @@ function markdown(src) {
   }
   flushQuote();
   return out.join("");
+}
+
+// ------------------------------------------------------------------------------------------- read view
+const human = v => String(v ?? "").replace(/_/g, " ");
+const cap1 = s => { s = String(s ?? ""); return s.charAt(0).toUpperCase() + s.slice(1); };
+const isEmpty = v => v instanceof Node ? false : v === undefined || v === null || v === "" || (Array.isArray(v) && !v.length) || (typeof v === "object" && !Array.isArray(v) && !Object.keys(v).length);
+function rowById(id, kind) {
+  const all = Object.values(S.catalog).flat();
+  return (kind && (S.catalog[kind] || []).find(r => r.id === id && !r.removed)) || all.find(r => r.id === id && !r.removed) || all.find(r => r.id === id);
+}
+const nm = (kind, id) => { const r = rowById(id, kind); return r && r.kind === kind ? r.name : cap1(human(id)); };
+function ref(id, kind, label) {
+  const r = rowById(id, kind);
+  if (!r) return h("span", {}, label || cap1(human(id)));
+  return h("a", {class: "ref", title: `${label || r.name} (${kindInfo(r.kind).label})`, onclick: () => openRow(r)}, label || r.name);
+}
+const refs = (ids, kind) => (ids || []).flatMap((id, i) => i ? [", ", ref(id, kind)] : [ref(id, kind)]);
+function mdBlock(text) { const d = h("div", {class: "prose"}); d.innerHTML = markdown(text ?? ""); return d; }
+function stat(label, value) {
+  if (isEmpty(value) || value === false) return null;
+  return h("div", {class: "stat"}, h("div", {class: "k"}, label), h("div", {class: "v"}, value === true ? "yes" : typeof value === "string" ? cap1(value) : value));
+}
+function stats(...rows) { rows = rows.flat().filter(Boolean); return rows.length ? h("div", {class: "stats"}, rows) : null; }
+function sec(title, content, cls = "") {
+  if (isEmpty(content)) return null;
+  return h("section", {class: "rsec " + cls}, title ? h("h3", {}, title) : null, typeof content === "string" ? mdBlock(cap1(content)) : content);
+}
+const plural = (n, unit) => `${n} ${unit}${n === 1 ? "" : "s"}`;
+function fmtCasting(ct) {
+  if (!ct) return null;
+  const v = ct.value || 1, u = human(ct.unit);
+  return (["action", "bonus action", "reaction"].includes(u) ? (v === 1 ? `1 ${u}` : plural(v, u)) : plural(v, u)) + (ct.trigger ? ` (${ct.trigger})` : "");
+}
+function fmtRange(r, area) {
+  if (!r) return null;
+  let t = r.kind === "distance" ? `${r.meters ?? "?"} m` : cap1(human(r.kind));
+  if (area) t += ` · ${area.shape} ${area.meters} m${area.width_m ? ` × ${area.width_m} m` : ""}${area.origin === "point" ? " at a point" : ""}`;
+  return t;
+}
+function fmtDuration(d) {
+  if (!d) return null;
+  const u = human(d.unit);
+  const t = ["instant", "permanent", "until next turn"].includes(u) ? cap1(u) : plural(d.value ?? 1, u);
+  return d.concentration ? `${t} (concentration)` : t;
+}
+const signed = n => (n >= 0 ? "+" : "") + n;
+function compact(v) {
+  if (v === null || v === undefined) return "";
+  if (Array.isArray(v)) return v.map(compact).join(", ");
+  if (typeof v === "object") return Object.entries(v).map(([k, x]) => typeof x === "object" ? `${human(k)} (${compact(x)})` : `${human(k)}: ${x}`).join(" · ");
+  return String(v);
+}
+function table(head, rows) {
+  return h("table", {class: "rtable"}, h("thead", {}, h("tr", {}, head.map(x => h("th", {}, x)))),
+    h("tbody", {}, rows.map(r => h("tr", {}, r.map(x => h("td", {}, x))))));
+}
+// Anything a kind renderer didn't place: shown in schema order, short values as stats, long text as sections.
+function generic(data, schema, used) {
+  const props = schema && schema.properties ? Object.keys(schema.properties) : [];
+  const keys = [...props, ...Object.keys(data).filter(k => !props.includes(k))]
+    .filter(k => !used.has(k) && !isEmpty(data[k]) && !["id", "name", "summary", "setting", "gm_notes", "status"].includes(k));
+  const short = [], long = [];
+  for (const k of keys) {
+    const v = data[k], label = pretty(k);
+    if (typeof v === "string" && (v.length > 90 || v.includes("\n") || LONG_TEXT.test(k))) long.push(sec(label, v));
+    else if (Array.isArray(v) && v.some(x => typeof x === "object")) long.push(sec(label, h("ul", {}, v.map(x => h("li", {}, compact(x))))));
+    else if (Array.isArray(v) && ["related", "members"].includes(k)) short.push(stat(label, refs(v)));
+    else short.push(stat(label, typeof v === "object" ? compact(v) : String(v)));
+  }
+  return [stats(short), ...long];
+}
+
+const READERS = {
+  spells(d) {
+    return {sub: `${cap1(nm("skills", "magic." + d.school).replace(/^Magic[:.\s(]*/i, "").replace(/\)$/, "") || human(d.school))} · level ${d.level}`,
+      used: ["school", "level", "mp", "casting_time", "range", "area", "targets", "duration", "save", "damage", "heal", "applies", "effect"],
+      blocks: [stats(stat("MP", d.mp), stat("Casting time", fmtCasting(d.casting_time)), stat("Range", fmtRange(d.range, d.area)),
+        stat("Targets", d.targets && cap1(human(d.targets))), stat("Duration", fmtDuration(d.duration)),
+        stat("Damage", d.damage && `${d.damage.dice}${d.damage.type ? " " + d.damage.type : ""}`), stat("Healing", d.heal && d.heal.dice),
+        stat("Save", d.save && [ref(d.save.skill, "skills"), d.save.dc && d.save.dc !== "caster_roll" ? ` DC ${d.save.dc}` : " vs caster's roll",
+          d.save.on_success ? ` · on success: ${human(d.save.on_success)}` : ""]),
+        stat("Applies", d.applies && refs(d.applies, "conditions"))),
+        sec("Effect", d.effect)]};
+  },
+  items(d) {
+    return {sub: [cap1(d.kind), d.skill ? " · " : "", d.skill ? ref(d.skill, "skills") : null],
+      used: ["kind", "skill", "damage", "weapon_tags", "armor_bonus", "value"],
+      blocks: [stats(stat("Damage", d.damage), stat("Tags", d.weapon_tags && d.weapon_tags.map(human).join(", ")),
+        stat("Armor bonus", d.armor_bonus !== undefined ? signed(d.armor_bonus) : null),
+        stat("Value", d.value && Object.entries(d.value).map(([c, n]) => `${n} ${human(c)}`).join(", ")))]};
+  },
+  creatures(d) {
+    const derived = h("div", {class: "stats"});
+    api("/api/derived", {data: d, setting: S.cur.layer === "setting" ? S.setting : (S.setting || "")}).then(r => {
+      if (r.stats) derived.replaceChildren(...["hp", "mp", "ac"].filter(k => r.stats[k] !== undefined).map(k => stat(k.toUpperCase(), String(r.stats[k]))));
+      else derived.replaceChildren(h("div", {class: "muted"}, "HP/MP/AC: " + (r.error || "not available")));
+    }).catch(() => {});
+    const ab = Object.entries(d.abilities || {});
+    const bio = d.bio || {};
+    const kinds = {pc: "Player character", npc: "NPC", template: "Template"};
+    return {sub: [kinds[d.kind] || cap1(d.kind || "creature"), d.species ? " · " : "", d.species ? ref(d.species, "species") : null,
+        d.template ? " · from " : "", d.template ? ref(d.template, "creatures") : null],
+      used: ["kind", "species", "template", "abilities", "skills", "techniques", "spells", "items", "languages", "xp", "bio", "notes"],
+      blocks: [derived,
+        ab.length ? sec("Abilities", table(ab.map(([k]) => nm("abilities", k)), [ab.map(([, v]) => h("span", {}, String(v), h("span", {class: "muted"}, ` (${signed(Math.floor((v - 10) / 2))})`)))])) : null,
+        sec("Skills", Object.keys(d.skills || {}).length ? h("div", {class: "chips"}, Object.entries(d.skills).sort().map(([k, v]) => h("span", {class: "chip"}, ref(k, "skills"), ` ${v}`))) : null),
+        sec("Techniques", (d.techniques || []).length ? h("ul", {}, d.techniques.map(t => h("li", {}, ref(t.id, "techniques"), t.rank ? ` (rank ${t.rank})` : "", t.choice ? `: ${t.choice}` : ""))) : null),
+        sec("Spells", (d.spells || []).length ? h("div", {}, refs(d.spells, "spells")) : null),
+        sec("Equipment", (d.items || []).length ? h("ul", {}, d.items.map(i => h("li", {}, i.id ? ref(i.id, "items", i.name) : i.name,
+          i.qty > 1 ? ` ×${i.qty}` : "", i.equipped ? h("span", {class: "badge b-setting"}, "equipped") : null, i.note ? h("span", {class: "muted"}, ` — ${i.note}`) : null))) : null),
+        stats(stat("Languages", (d.languages || []).join(", ")), stat("XP", d.xp && `${d.xp.available ?? "?"} available of ${d.xp.budget ?? "?"}`),
+          stat("Age", bio.age !== undefined ? String(bio.age) : null), stat("Sex", bio.sex)),
+        sec("Description", bio.description), sec("Appearance", bio.appearance), sec("Background", bio.background), sec("Details", bio.details),
+        sec("GM notes", d.notes, "gm")]};
+  },
+  species(d) {
+    const bonus = Object.entries(d.ability_bonuses || {}).map(([k, v]) => `${signed(v)} ${nm("abilities", k)}`);
+    if (d.ability_bonus_choice) bonus.push(`${signed(d.ability_bonus_choice.amount)} to ${d.ability_bonus_choice.count} abilities of choice`);
+    const life = d.lifespan || {};
+    return {sub: d.group ? ["Species · ", ref(d.group, "species_groups")] : "Species",
+      used: ["group", "ability_bonuses", "ability_bonus_choice", "free_skills", "free_techniques", "languages", "senses", "natural_weapons", "lifespan", "traits", "description", "appearance", "culture", "language_notes", "lore_ref"],
+      blocks: [stats(stat("Ability bonuses", bonus.join(", ")),
+        stat("Free skills", Object.entries(d.free_skills || {}).flatMap(([k, v], i) => [i ? ", " : "", ref(k, "skills"), ` ${v}`])),
+        stat("Free techniques", (d.free_techniques || []).flatMap((t, i) => [i ? ", " : "", ref(t.id, "techniques"), t.choice ? ` (${t.choice})` : ""])),
+        stat("Languages", (d.languages || []).join(", ")), stat("Senses", (d.senses || []).join(", ")),
+        stat("Natural weapons", d.natural_weapons && refs(d.natural_weapons, "items")),
+        stat("Lifespan", life.text || [life.maturity && `mature at ${life.maturity}`, life.max && `lives up to ${life.max}`].filter(Boolean).join(", "))),
+        sec("Traits", (d.traits || []).length ? h("dl", {class: "traits"}, d.traits.flatMap(t => [h("dt", {}, t.name), h("dd", {}, mdBlock(t.text))])) : null),
+        sec("Description", d.description), sec("Appearance", d.appearance), sec("Culture", d.culture), sec("Language", d.language_notes)]};
+  },
+  deities(d) {
+    return {sub: [cap1(human(d.kind)), d.pantheon ? " · " : "", d.pantheon ? ref(d.pantheon, "pantheons") : null],
+      used: ["kind", "pantheon", "other_names", "domains", "home", "manifestation", "description", "personality", "cult", "relationships", "gifts", "stories"],
+      blocks: [(d.other_names || []).length ? h("p", {class: "aka"}, "Also called " + d.other_names.join(", ")) : null,
+        stats(stat("Domains", (d.domains || []).join(", ")), stat("Home", d.home)),
+        sec("Manifestation", d.manifestation), sec("Description", d.description), sec("Personality", d.personality),
+        sec("Cult", d.cult), sec("Relationships", d.relationships), sec("Gifts", d.gifts),
+        ...(d.stories || []).map(s => sec(s.title, h("div", {}, s.when ? h("p", {class: "muted"}, s.when) : null, h("blockquote", {}, mdBlock(s.text)))))]};
+  },
+  pantheons(d) {
+    return {sub: "Pantheon", used: ["members", "description"],
+      blocks: [stats(stat("Members", (d.members || []).length ? refs(d.members, "deities") : null)), sec("Description", d.description)]};
+  },
+  eras(d) {
+    const when = w => w ? (w.text || (w.years_ago !== undefined ? `~${w.years_ago} years ago` : "")) : "";
+    return {sub: `${cap1(when(d.start) || "?")} → ${d.end ? when(d.end) : "today"}`, used: ["order", "start", "end", "description", "events"],
+      blocks: [sec(null, d.description),
+        sec("Events", (d.events || []).length ? h("dl", {class: "traits"}, d.events.flatMap(e => [h("dt", {}, e.name, e.when ? h("span", {class: "muted"}, ` · ${e.when}`) : null), h("dd", {}, mdBlock(e.text || ""))])) : null)]};
+  },
+  articles(d) {
+    return {sub: d.category ? cap1(d.category) : "Article", used: ["category", "body", "sections", "tags", "related"],
+      blocks: [sec(null, d.body), ...(d.sections || []).map(s => sec(s.heading, s.text)),
+        stats(stat("Related", (d.related || []).length ? refs(d.related) : null), stat("Tags", (d.tags || []).join(", ")))]};
+  },
+  species_groups(d) {
+    return {sub: "Species group", used: ["origin", "height", "build", "habitat", "description"],
+      blocks: [stats(stat("Origin", d.origin), stat("Height", d.height), stat("Build", d.build), stat("Habitat", d.habitat)),
+        stats(stat("Species", (S.catalog.species || []).filter(r => !r.removed && r.group === d.id).flatMap((r, i) => [i ? ", " : "", ref(r.id, "species")]))),
+        sec(null, d.description)]};
+  },
+  calendar(d) {
+    const months = d.months || [], ml = d.month_len || {};
+    const year = months.reduce((a, m) => a + (ml[m] || 0), 0);
+    return {sub: `${year} days · ${months.length} months · ${(d.weekdays || []).length}-day week`,
+      used: Object.keys(d),
+      blocks: [sec("Months", table(["#", "Month", "Days"], months.map((m, i) => [String(i + 1), m, String(ml[m] ?? "?")]))),
+        sec("Weekdays", h("ol", {}, (d.weekdays || []).map(w => h("li", {}, w)))),
+        (d.moons || []).length ? sec("Moons", table(["Moon", "Cycle (days)", "Shift"], d.moons.map(m => [m, String((d.lunar_cyc || {})[m] ?? "?"), String((d.lunar_shf || {})[m] ?? "0")]))) : null,
+        stats(stat("First weekday of year 0", d.weekdays && d.first_day !== undefined ? d.weekdays[d.first_day] : null))]};
+  },
+  skills(d) {
+    return {sub: [cap1(d.category || "skill"), d.ability ? " · " : "", d.ability ? ref(d.ability, "abilities") : null], used: ["category", "ability", "level0_allowed"],
+      blocks: [stats(stat("Usable untrained", d.level0_allowed === undefined ? null : (d.level0_allowed ? "yes" : "no")))]};
+  },
+  mechanics(d) {
+    return {sub: cap1(d.kind || "formula"), used: ["kind", "formula", "steps", "open_question"],
+      blocks: [d.formula ? sec("Formula", h("pre", {class: "formula"}, d.formula)) : null,
+        sec("Steps", (d.steps || []).length ? h("ol", {}, d.steps.map(s => h("li", {}, s))) : null),
+        sec("Open question", d.open_question, "gm")]};
+  },
+};
+
+function renderRead(body, schema) {
+  const c = S.cur, d = c.data || {};
+  const r = (READERS[c.kind] || (() => ({sub: label(c.kind), used: [], blocks: []})))(d);
+  const used = new Set(r.used);
+  body.replaceChildren(h("article", {class: "reader"},
+    h("h1", {}, title(c)),
+    h("div", {class: "sub"}, r.sub, d.status && d.status !== "canonical" ? h("span", {class: "badge b-status"}, d.status) : null),
+    d.summary ? h("p", {class: "lead"}, d.summary) : null,
+    ...r.blocks, ...generic(d, schema, used),
+    sec("GM notes", d.gm_notes, "gm")));
 }
 
 // ------------------------------------------------------------------------------------------- app lifetime

@@ -35,7 +35,7 @@ def s(tmp_path):
 
 @pytest.fixture
 def camp(s):
-    r = call(A.new_campaign, "test_run", "Elerin", ["kasaa"], seed=11, year=1200, month=1, day=1)
+    r = call(A.new_campaign, "test_run", "Elerin", ["kasaa"], "A test campaign.", "The party wakes up at a crossroads.", seed=11, year=1200, month=1, day=1)
     assert r["ok"], r
     return s.campaign
 
@@ -46,6 +46,7 @@ def test_open_campaign_lists_and_opens(s, camp):
     assert r["campaigns"] == ["test_run"]
     r = call(P.open_campaign, "test_run")
     assert r["ok"] and r["setting"] == "Elerin" and r["party"] == ["kasaa"] and "Kasaa" in r["summary"]
+    assert r["description"] == "A test campaign." and r["scenario"].startswith("The party wakes up")
     assert "time" in r
     assert call(P.open_campaign, "../etc")["ok"] is False
     assert "did you mean" in call(P.open_campaign, "test_rum")["error"]
@@ -147,7 +148,7 @@ def test_needs_ruling_and_ruling(tmp_path):
     session.configure(sess)
     sheet = {"name": "Brute", "items": [{"id": "club", "equipped": True}], "skills": {"Maces": 2}}
     target = {"name": "Dummy"}
-    assert call(A.new_campaign, "ruling", "Example", ["bandit"], seed=3)["ok"]
+    assert call(A.new_campaign, "ruling", "Example", ["bandit"], "A test campaign.", "The party wakes up at a crossroads.", seed=3)["ok"]
     assert call(A.create_creature, json.dumps(sheet))["ok"]
     assert call(A.create_creature, json.dumps(target))["ok"]
     r = call(P.attack, "brute", "dummy")
@@ -161,7 +162,7 @@ def test_campaign_lock_and_failed_create(s, camp, tmp_path):
     other = session.Session(s.campaigns_dir)
     with pytest.raises(Exception, match="another process|open"):
         other.open("test_run")
-    r = call(A.new_campaign, "broken", "Elerin", ["nobody"])
+    r = call(A.new_campaign, "broken", "Elerin", ["nobody"], "A test campaign.", "The party wakes up at a crossroads.")
     assert not r["ok"] and not (s.campaigns_dir / "broken").exists()
 
 
@@ -178,3 +179,25 @@ def test_tool_schemas_fit_the_budget():
             assert tokens(text) <= limit, f"{profile}: {tokens(text)} tokens"
         assert len(tools) == (12 if profile == "play" else 22)
     assert tokens(server.INSTRUCTIONS) <= 400
+
+
+def test_new_campaign_checks_setting_date_and_templates(s):
+    r = call(A.new_campaign, "typo", "test", ["kasaa"], "A test campaign.", "The party wakes up at a crossroads.")
+    assert not r["ok"] and "unknown setting 'test'" in r["error"] and "Elerin" in r["error"]
+    assert not (s.campaigns_dir / "typo").exists()
+    r = call(A.new_campaign, "half_date", "Elerin", ["kasaa"], "A test campaign.", "The party wakes up at a crossroads.", year=1200)
+    assert not r["ok"] and "year, month and day" in r["error"]
+    r = call(A.new_campaign, "mixed", "Elerin", ["kasaa", "bandit"], "A test campaign.", "The party wakes up at a crossroads.", seed=42)
+    assert r["ok"] and r["party"] == ["kasaa", "bandit#1"] and r["time"].startswith("08:00")
+    assert call(A.validate)["ok"]
+
+
+def test_new_campaign_needs_a_description_and_a_scenario(s):
+    r = call(A.new_campaign, "bare", "Elerin", ["kasaa"], "", "The party starts in a tavern.")
+    assert not r["ok"] and "description" in r["error"] and not (s.campaigns_dir / "bare").exists()
+    r = call(A.new_campaign, "bare", "Elerin", ["kasaa"], "A heist in the capital.", "   ")
+    assert not r["ok"] and "scenario" in r["error"]
+    r = call(A.new_campaign, "long", "Elerin", ["kasaa"], "x" * 601, "A tavern.")
+    assert not r["ok"] and "under 600" in r["error"]
+    assert call(A.new_campaign, "ok", "Elerin", ["kasaa"], "A heist in the capital.", "A tavern at night.")["ok"]
+    assert s.campaign.meta["scenario"] == "A tavern at night." and call(A.validate)["ok"]

@@ -23,6 +23,9 @@ def open_campaign(id: str = "") -> str:
         state = camp.state("party")
         out = {"ok": True, "campaign": camp.meta["id"], "setting": camp.setting, "party": camp.meta.get("party", []),
                "summary": state["summary"]}
+        for key in ("description", "scenario"):
+            if camp.meta.get(key):
+                out[key] = camp.meta[key]
         for key in ("time", "encounter"):
             if key in state:
                 out[key] = state[key]

@@ -1,3 +1,4 @@
 /.editor_backups
 __pycache__/
 .pytest_cache/
+.vscode/

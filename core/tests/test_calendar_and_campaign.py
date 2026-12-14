@@ -32,7 +32,7 @@ def test_calendar_rejects_bad_dates(elerin):
 
 @pytest.fixture
 def camp(tmp_path):
-    c = Campaign.create(tmp_path / "camp", "test", "Elerin", party=["kasaa"], seed=7,
+    c = Campaign.create(tmp_path / "camp", "test", "Elerin", party=["kasaa"], seed=7, description="A test campaign.", scenario="The party wakes up at a crossroads.",
                         clock={"year": 1200, "month": 1, "day": 1, "minute": 8 * 60})
     yield c
     c.close()
@@ -74,7 +74,7 @@ def test_rolls_are_reproducible_across_reopen(tmp_path):
     results = []
     for run in range(2):
         folder = tmp_path / f"c{run}"
-        c = Campaign.create(folder, "t", "Elerin", party=["kasaa"], seed=99)
+        c = Campaign.create(folder, "t", "Elerin", party=["kasaa"], seed=99, description="A test campaign.", scenario="The party wakes up at a crossroads.")
         results.append([c.check("kasaa", "stealth", dc=12)["summary"] for _ in range(3)])
         c.close()
         c = Campaign(folder)
@@ -147,3 +147,86 @@ def test_inventory_give_and_coins(camp):
     camp.inventory(rask, "give", "Sack", to="kasaa")
     assert camp.creature("kasaa").inventory.coins == {"silver": 6}
     assert camp.creature("kasaa").inventory.find("sack")
+
+
+# ---- fixes from the first MCP server test (2026-12-12 bug report) ----
+
+def test_undo_keeps_validate_consistent(camp):
+    camp.instantiate("bandit")
+    camp.adjust("bandit#1", hp=-8)
+    assert camp.validate()["ok"]
+    camp.rest("bandit#1", hours=8)
+    camp.undo()
+    assert camp.creature("bandit#1").state.hp == camp.creature("bandit#1").hp_max - 8
+    assert camp.clock.minute == 8 * 60
+    assert camp.validate() == {"ok": True, "summary": "campaign is consistent"}
+    undo_entry = camp.log()[-1]
+    assert undo_entry["tool"] == "undo" and "state/bandit-1.json" in undo_entry["files"]
+
+
+def test_validate_understands_undo_entries_from_old_logs(camp):
+    camp.adjust("kasaa", hp=-3)
+    camp.rest("kasaa", hours=8)
+    camp.undo()
+    log_path = camp.folder / "log.jsonl"
+    entries = camp.log()
+    entries[-1]["files"] = {k: v for k, v in entries[-1]["files"].items() if k == "campaign.json"}
+    log_path.write_text("".join(json.dumps(e) + "\n" for e in entries))
+    assert camp.validate()["ok"]
+
+
+def test_unknown_setting_is_refused(tmp_path):
+    with pytest.raises(NotFound, match="unknown setting 'test'.*Elerin"):
+        Campaign.create(tmp_path / "c", "c", "test", party=["kasaa"], description="A test campaign.", scenario="The party wakes up at a crossroads.")
+    assert not (tmp_path / "c" / "campaign.json").exists()
+    c = Campaign.create(tmp_path / "d", "d", "elerin", party=["kasaa"], description="A test campaign.", scenario="The party wakes up at a crossroads.")
+    assert c.setting == "Elerin"
+    c.close()
+
+
+def test_templates_join_the_party_as_instances(tmp_path):
+    c = Campaign.create(tmp_path / "c", "c", "Elerin", party=["kasaa", "bandit"], seed=1, description="A test campaign.", scenario="The party wakes up at a crossroads.")
+    assert c.meta["party"] == ["kasaa", "bandit#1"]
+    assert not (c.folder / "state" / "bandit.json").exists()
+    assert (c.folder / "state" / "bandit-1.json").is_file()
+    assert c.join_party("bandit")["party"] == ["kasaa", "bandit#1", "bandit#2"]
+    with pytest.raises(InvalidAction, match="template"):
+        c.adjust("bandit", hp=-1)
+    assert c.validate()["ok"]
+    c.close()
+
+
+def test_unaware_ends_when_attacked_and_round_timers_end_with_the_encounter(camp):
+    camp.instantiate("bandit", count=2)
+    camp.inventory("kasaa", "add", "dagger")
+    camp.inventory("kasaa", "equip", "dagger")
+    camp.encounter_start(["kasaa", "bandit#1", "bandit#2"])
+    camp.adjust("bandit#1", add_condition="unaware")
+    camp.adjust("bandit#2", add_condition="frightened", expires_round=camp.encounter.round + 3)
+    camp.attack("kasaa", "bandit#1", advantage=True)
+    assert not camp.creature("bandit#1").has_condition("unaware")
+    camp.adjust("bandit#1", add_condition="unaware")
+    camp.encounter_end()
+    assert not camp.creature("bandit#1").has_condition("unaware")
+    assert not camp.creature("bandit#2").has_condition("frightened")
+
+
+def test_new_campaign_gets_a_default_clock(tmp_path):
+    c = Campaign.create(tmp_path / "c", "c", "Elerin", party=["kasaa"], description="A test campaign.", scenario="The party wakes up at a crossroads.")
+    assert c.clock_text() == "08:00 of Day of Bull 1 of Year's Midnight 1"
+    c.close()
+
+
+def test_rest_without_a_clock_says_so(tmp_path):
+    from conftest import FIXTURE_SETTINGS
+    c = Campaign.create(tmp_path / "c", "c", "Example", party=["bandit"], settings_dir=FIXTURE_SETTINGS,
+                        description="A test campaign.", scenario="The party wakes up at a crossroads.")
+    assert c.clock is None  # the Example setting has no calendar
+    r = c.rest("party", hours=8)
+    assert r["ok"] and "time" not in r and "not tracked" in r["notes"][0]
+    c.close()
+
+
+def test_first_award_xp_reports_only_the_changed_field(camp):
+    r = camp.award_xp("kasaa", 50)
+    assert list(r["changes"]["creatures/kasaa.json"]) == ["xp"]

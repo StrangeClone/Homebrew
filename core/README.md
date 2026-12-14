@@ -85,7 +85,9 @@ import sys; sys.path.insert(0, "Homebrew/core")   # or: pip install -e Homebrew/
 from homebrew_rules import Campaign
 
 camp = Campaign.create("campaigns/kasaa_solo", "kasaa_solo", "Elerin", party=["kasaa"],
-                       clock={"year": 1200, "month": 1, "day": 1, "minute": 480})
+                       clock={"year": 1200, "month": 1, "day": 1, "minute": 480},
+                       description="Kasaa, a wandering bard, looks for her lost teacher.",
+                       scenario="Kasaa reaches a river ferry at dusk; the ferryman is missing.")
 camp.instantiate("bandit", count=2)
 print(camp.encounter_start(["kasaa", "bandit#1", "bandit#2"])["summary"])
 print(camp.attack("kasaa", "bandit#1")["summary"])

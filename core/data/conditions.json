@@ -61,7 +61,11 @@
     "id": "unaware",
     "name": "Unaware",
     "status": "draft",
-    "summary": "Has not noticed the attacker. Enables Sneak Attack.",
+    "summary": "Has not noticed the attacker. Enables Sneak Attack. Ends once attacked or when the encounter ends.",
+    "ends_on": [
+      "attacked",
+      "encounter_end"
+    ],
     "source": {
       "file": "rules/techniques/sneak_attack.md"
     }
