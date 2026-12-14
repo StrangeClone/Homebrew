@@ -1,0 +1,28 @@
+{
+  "id": "world",
+  "name": "The world of Elerin",
+  "summary": "A high-magic planet where civilizations rise and fall between magical cataclysms; Errants, the fallen Nakar Empire and other Planes shape it.",
+  "body": "This is a fantasy setting. The world of this setting is a planet inhabited by various races, which live in few civilized areas, surrounded by vast wild zones where magic creatures are common and often potentially dangerous. During centuries, some civilizations had conquered large portions of land to the wilderness, planting fields able to sustain their growing populations. However, since magic cataclysms happen at regular intervals of some decades, it's rare for such civilizations to last for more that some centuries before falling, allowing wilderness to reconquer in a few years what has been taken in centuries.",
+  "sections": [
+    {
+      "heading": "Magic",
+      "text": "In this setting, magic is a common element: a good part of the population is able to channel the magic winds, many object of common use posses simple yet effective magical capabilities, commercial guilds produce and sell magical items. Magical weather like coloroured rain, enchanted tempests and living clouds are an uncommon but not rare sight. Animals possessing innate magical abilities are common, and all the most dangerous predators of Elerin possess some kind of magic. The existence of other Planes is common knowledge, inhabited by aliens beings, some friendly, some neutral, some hostile."
+    },
+    {
+      "heading": "The Errants",
+      "text": "Poweful immortal individuals with great magical powers, called Errants, walk on the planet. They were once mortals, powerful wizards that undergo a complex magical procedure called Investiture that transformed them in beigns of divine powers. It is told, and the oldest Errants confirmed it, that their creation dates back to the War in Heaven that destroyed the Nakan empire. They were created as spies and living weapons by the factions in war, and survived to the fall of their masters' civilization. Then, no longer bound to the will of the Naks, they started wandering on the planet. Some of them are venerated as gods by the mortals and influence the history and the politics with their followers. Some of them are scholars who travel through the planes, seeking knowledge and power, or just some interesting adventure to experience."
+    },
+    {
+      "heading": "The Nakan Empire",
+      "text": "An ancient empire, called Nakan Empire, fallen thousands of years ago, has deeply influenced the history, the echology and the magic of Elerin: they had a deep understanding of the magic wind, they have created many of the races that inhabit Elerin by ascending animals to intelligence or modifying intelligent creatures, they have created many of the magical creatures that live on the planet. They wiped out their own civilation almost completely nine thousands years ago in a civil war. The ruins of their cities and facilties still exist, and are often explored by wizards, scholars and hunters, looking for ancient secrets and lost knowledge."
+    }
+  ],
+  "tags": [
+    "overview"
+  ],
+  "related": [
+    "nak",
+    "first_era"
+  ],
+  "gm_notes": "Inspiration: the Malazan Book of the Fallen, Eberron"
+}

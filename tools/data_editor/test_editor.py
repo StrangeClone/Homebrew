@@ -99,3 +99,17 @@ def test_lore_kinds_and_calendar(store):
         store.set_removed("Test", "deities", "wolf", True)
     with pytest.raises(ValueError):          # a calendar needs a setting
         store.save("calendar", {"months": [], "month_len": {}, "weekdays": []}, None)
+
+
+def test_tree_kinds_have_schemas():
+    from editor import KINDS, TREE
+    real = Store(Path(__file__).resolve().parents[2])
+    def walk(n):
+        if n["kind"]:
+            assert n["kind"] in KINDS and real.schema(n["kind"]) is not None, n["key"]
+        for c in n["children"]:
+            walk(c)
+    for sec in TREE:
+        for n in sec["nodes"]:
+            walk(n)
+    assert real.schema("intros") is not None

@@ -1,0 +1,109 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://homebrew.local/schemas/place.schema.json",
+  "title": "Place",
+  "description": "A city, village, fortress, ruin, temple, dungeon or landmark. One file per place in <layer>/places/<id>.json.",
+  "type": "object",
+  "required": [
+    "id",
+    "name",
+    "kind"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "$ref": "common.schema.json#/$defs/id"
+    },
+    "name": {
+      "type": "string"
+    },
+    "setting": {
+      "type": "string",
+      "description": "Optional, informative: the setting this entry was written for. Where the file lives decides which settings use it."
+    },
+    "kind": {
+      "enum": [
+        "city",
+        "town",
+        "village",
+        "fortress",
+        "ruin",
+        "temple",
+        "dungeon",
+        "landmark",
+        "camp",
+        "other"
+      ]
+    },
+    "region": {
+      "$ref": "common.schema.json#/$defs/id",
+      "description": "Id of the region it lies in."
+    },
+    "summary": {
+      "$ref": "common.schema.json#/$defs/summary"
+    },
+    "population": {
+      "type": "string"
+    },
+    "ruler": {
+      "type": "string",
+      "description": "Name, or the id of a creature."
+    },
+    "description": {
+      "type": "string",
+      "description": "What travellers see and know. Markdown allowed."
+    },
+    "history": {
+      "type": "string",
+      "description": "How it came to be. Markdown allowed."
+    },
+    "points_of_interest": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string",
+            "description": "Description. Markdown allowed."
+          }
+        }
+      },
+      "description": "Inns, shops, temples, rooms of a dungeon..."
+    },
+    "people": {
+      "type": "array",
+      "items": {
+        "$ref": "common.schema.json#/$defs/id"
+      },
+      "description": "Ids of notable creatures and NPCs living there."
+    },
+    "rumors": {
+      "type": "string",
+      "description": "Hooks and hearsay. Markdown allowed."
+    },
+    "related": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Ids of related entries."
+    },
+    "gm_notes": {
+      "type": "string",
+      "description": "Secrets and notes for the GM only; never read aloud to players. Markdown allowed."
+    },
+    "tags": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  }
+}

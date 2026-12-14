@@ -1,0 +1,124 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://homebrew.local/schemas/event.schema.json",
+  "title": "Historical event",
+  "description": "A war, battle, legend, discovery or any other event of the setting's history. One file per event in <layer>/events/<id>.json.",
+  "type": "object",
+  "required": [
+    "id",
+    "name",
+    "kind"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "$ref": "common.schema.json#/$defs/id"
+    },
+    "name": {
+      "type": "string"
+    },
+    "setting": {
+      "type": "string",
+      "description": "Optional, informative: the setting this entry was written for. Where the file lives decides which settings use it."
+    },
+    "kind": {
+      "enum": [
+        "war",
+        "battle",
+        "legend",
+        "founding",
+        "fall",
+        "disaster",
+        "discovery",
+        "treaty",
+        "other"
+      ]
+    },
+    "era": {
+      "$ref": "common.schema.json#/$defs/id",
+      "description": "Id of the era it happened in."
+    },
+    "when": {
+      "type": "string",
+      "description": "As people tell it, e.g. 'the first seven centuries of the Third Era'."
+    },
+    "years_ago": {
+      "type": "integer",
+      "description": "Approximate years before the campaign's present day, for sorting."
+    },
+    "duration": {
+      "type": "string",
+      "description": "E.g. 'seven centuries', 'one night'."
+    },
+    "summary": {
+      "$ref": "common.schema.json#/$defs/summary"
+    },
+    "participants": {
+      "type": "array",
+      "items": {
+        "$ref": "common.schema.json#/$defs/id"
+      },
+      "description": "Ids of nations, deities, species, characters... involved."
+    },
+    "places": {
+      "type": "array",
+      "items": {
+        "$ref": "common.schema.json#/$defs/id"
+      },
+      "description": "Ids of the places or regions where it happened."
+    },
+    "description": {
+      "type": "string",
+      "description": "What happened. Markdown allowed."
+    },
+    "consequences": {
+      "type": "string",
+      "description": "What it changed. Markdown allowed."
+    },
+    "is_legend": {
+      "type": "boolean",
+      "description": "True if it may not have happened as told."
+    },
+    "stories": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "title",
+          "text"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "when": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string",
+            "description": "The story itself. Markdown allowed."
+          }
+        }
+      },
+      "description": "Tales and vignettes about it."
+    },
+    "related": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Ids of related entries."
+    },
+    "gm_notes": {
+      "type": "string",
+      "description": "Secrets and notes for the GM only; never read aloud to players. Markdown allowed."
+    },
+    "tags": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  }
+}

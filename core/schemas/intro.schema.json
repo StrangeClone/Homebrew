@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://homebrew.local/schemas/intro.schema.json",
+  "title": "Category introduction",
+  "description": "The introduction to one category of the editor's tree (e.g. the world, the pantheons, the history). Its id is the category's key: world, history, pantheons, deities, species_groups, species, eras, events, nations, regions, places, calendar, or a rules kind such as spells. One file per category in <layer>/intros/<id>.json.",
+  "type": "object",
+  "required": [
+    "id",
+    "name"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "$ref": "common.schema.json#/$defs/id",
+      "description": "Key of the category it introduces, e.g. world, history, pantheons."
+    },
+    "name": {
+      "type": "string",
+      "description": "Title, e.g. 'The world of Elerin'."
+    },
+    "setting": {
+      "type": "string",
+      "description": "Optional, informative: the setting this entry was written for. Where the file lives decides which settings use it."
+    },
+    "summary": {
+      "$ref": "common.schema.json#/$defs/summary"
+    },
+    "body": {
+      "type": "string",
+      "description": "Main text, shown before the sections. Markdown allowed."
+    },
+    "sections": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "heading",
+          "text"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "heading": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string",
+            "description": "Section text. Markdown allowed."
+          }
+        }
+      }
+    },
+    "related": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Ids of entries worth reading next."
+    },
+    "gm_notes": {
+      "type": "string",
+      "description": "Secrets and notes for the GM only; never read aloud to players. Markdown allowed."
+    },
+    "tags": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  }
+}

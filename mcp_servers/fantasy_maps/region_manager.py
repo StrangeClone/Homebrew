@@ -1,80 +1,65 @@
 """
 region_manager.py
 
-A MapPlugin that partitions the globe into named cultural/geographical regions
-using a SphericalVoronoi tessellation.
+A MapPlugin that divides the globe into provinces (land regions) and named seas (sea regions).
 
-Architecture
-------------
-RegionManager is both the data model (graph of regions, biomes, cultural stubs)
-and the MapPlugin renderer (boundary mask in feature_map).
-
-Region graph
-------------
-Nodes  — one per Voronoi seed; carry:
-    pos      : (3,) float64   unit-sphere position of the seed
-    height   : float          altitude from WorldManager.point_height
-    biome    : Biome          dominant biome (from biome_plugin climate functions)
-    culture  : str | None     stub — to be populated externally
-    language : str | None     stub — to be populated externally
-
-Edges  — one per pair of adjacent Voronoi regions; carry:
-    weight              : float           great-circle arc length between seeds (radians)
-    boundary_waypoints  : ndarray | None  (k+2, 3) unit-sphere waypoints along the
-                          Voronoi boundary arc (A, p1, …, pk, B), lazily computed
-                          on first feature_map call and stored for reuse.
-                          None until first render.
-    _shared_vertices    : list[int]       indices into sv.vertices of the two shared
-                          Voronoi vertices; used to build boundary_waypoints.
-
-Boundary rendering (feature_map)
+Algorithm (run once, then cached)
 ---------------------------------
-For each edge the boundary is drawn as a sequence of terrain-following pixel
-paths.  On every feature_map call:
+1. Seeds. ``n_seeds`` points (default 5000) are drawn uniformly on the sphere. Seeds on land are
+   all kept; of the seeds at sea only ``sea_keep`` (default 10%) are kept, so seas get far larger
+   regions than land. Sea regions exist to give names to seas and oceans.
+2. Mesh. ``n_mesh`` points (default 1,000,000) on a Fibonacci sphere, about 24 km apart on a
+   planet of radius 6,750 km, with their altitude from WorldManager.point_height. Each point is
+   linked to its 6 nearest neighbours.
+3. Cost-distance growth. Every region grows from its seed over the mesh with a multi-source
+   Dijkstra (scipy.sparse.csgraph). Land regions only grow over land and sea regions only over sea,
+   so the two are computed independently and coastlines are always borders. On land a step costs
+   more over high ground, uphill and onto a river (if the world has a hydrography plugin), so
+   borders settle on ridges and rivers. Land masses (islands) or water bodies (lakes, inland seas)
+   that no seed reaches become regions of their own when they are big enough, otherwise they join
+   the nearest region of the same kind.
+4. Light domain warp. Each mesh point takes the owner of the mesh point nearest to
+   ``p + warp_amplitude * noise(p)`` (if that point is of the same kind), which breaks up the
+   regular look of borders across flat land.
+5. Vector borders. Borders are extracted from the labelled mesh on its Delaunay triangulation
+   (marching triangles: segments join the midpoints of edges whose ends belong to different
+   regions) and chained into polylines, one or more for each pair of neighbouring regions.
 
-  1. boundary_waypoints are built lazily if not yet present (pure arc points
-     between the two shared Voronoi vertices, no perturbation).
-  2. Each consecutive waypoint pair (wᵢ, wᵢ₊₁) is projected to pixel
-     coordinates (r₀,c₀) and (r₁,c₁).
-  3. A terrain-aware Dijkstra finds the cheapest pixel path between them.
-     Cost function: step_cost(A→B) = base_dist / (1 + max(0, h[B]))
-     so high ground is cheap and valleys are expensive — the path hugs ridges.
-     A corridor constraint limits search to pixels within a band around the
-     sub-arc, preventing the path from wandering globally.
-  4. Consecutive pixels in the path are connected with Bresenham lines.
+Saved data (plugins/regions/)
+-----------------------------
+regions.npz
+    owner        (n_mesh,) int16   region of every Fibonacci mesh point (region_at uses it)
+    seeds        (R, 3)    float32 seed position of every region
+    is_sea       (R,)      bool
+    area_km2     (R,)      float32
+    mean_height  (R,)      float32 mean altitude of the region's mesh points (metres)
+    biome        (R,)      int16   dominant Biome (biome_plugin.Biome) of the region
+    vertices     (V, 3)    float32 border vertices on the unit sphere, polylines stored one after another
+    line_offsets (L+1,)    int64   polyline k is vertices[line_offsets[k]:line_offsets[k+1]]
+    line_pairs   (L, 2)    int16   the two regions on either side of polyline k
+regions_meta.json
+    the parameters used, plus a "regions" list (id, kind) where names and notes can be added by
+    hand or by other tools; they are kept on load and save.
 
-The feature_map returns a uint8 array of shape (W, H):
-    1  — boundary pixel
-    0  — interior pixel
+Rendering (feature_map) only draws the cached polylines: 0 = nothing, 1 = border between two land
+regions, 2 = coastline (land against sea), 3 = border between two sea regions.
 """
 
 from __future__ import annotations
 
-import heapq
 import json
 import os
 
 import numpy as np
-import networkx as nx
-from scipy.spatial import SphericalVoronoi
+from scipy.sparse import csr_matrix
+from scipy.sparse.csgraph import connected_components, dijkstra
+from scipy.spatial import ConvexHull, cKDTree
 
 from map_plugin import MapPlugin
-from map_generator import WorldManager
-from biome_plugin import BiomePlugin, Biome, _latitude, _temperature_index, _precipitation_index, _classify
+from biome_plugin import _latitude, _temperature_index, _precipitation_index, _classify
 
-
-# ---------------------------------------------------------------------------
-# Tunables
-# ---------------------------------------------------------------------------
-
-# Waypoints per radian of Voronoi boundary arc length.
-# ~5 waypoints/rad → one sub-arc every ~11°, giving localised Dijkstra searches.
-_WAYPOINTS_PER_RADIAN = 5.0 / np.pi
-
-# Dijkstra corridor half-width as a multiple of the sub-arc angular length.
-# The search is restricted to pixels within this angular distance of the
-# straight sub-arc, keeping each Dijkstra local.
-_CORRIDOR_FACTOR = 1.5
+BORDER_NONE, BORDER_LAND, BORDER_COAST, BORDER_SEA = 0, 1, 2, 3
+PLANET_RADIUS_KM = 6_750.0
 
 
 # ---------------------------------------------------------------------------
@@ -82,29 +67,26 @@ _CORRIDOR_FACTOR = 1.5
 # ---------------------------------------------------------------------------
 
 def _random_dirs(n: int, rng: np.random.Generator) -> np.ndarray:
-    """Return n unit vectors drawn uniformly on the sphere. Shape (n, 3)."""
-    while True:
-        dirs = rng.standard_normal((n, 3))
-        norms = np.linalg.norm(dirs, axis=-1, keepdims=True)
-        if not np.any(norms < 1e-10):
-            return dirs / norms
+    """n unit vectors drawn uniformly on the sphere, shape (n, 3)."""
+    d = rng.standard_normal((n, 3))
+    return d / np.linalg.norm(d, axis=1, keepdims=True)
 
 
-def _arc_points(p0: np.ndarray, p1: np.ndarray, n: int) -> np.ndarray:
-    """
-    Return n points evenly spaced along the great-circle arc from p0 to p1,
-    endpoints *included*.  Shape (n, 3).
-    """
-    alpha = np.arccos(np.clip(p0 @ p1, -1.0, 1.0))
-    cross = np.cross(p0, p1)
-    cross_norm = np.linalg.norm(cross)
-    if cross_norm < 1e-10:
-        return np.tile(p0, (n, 1))
-    normal = cross / cross_norm
-    ts = np.linspace(0.0, alpha, n)
-    cos_t = np.cos(ts)[:, None]
-    sin_t = np.sin(ts)[:, None]
-    return p0[None] * cos_t + np.cross(normal, p0)[None] * sin_t   # (n, 3)
+def fibonacci_sphere(n: int) -> np.ndarray:
+    """n nearly evenly spaced points on the unit sphere (same layout as hydrography.py), shape (n, 3)."""
+    i = np.arange(n)
+    phi = (1 + np.sqrt(5)) / 2
+    lat = np.arcsin(2 * i / (n - 1) - 1)
+    lon = 2 * np.pi * i / phi
+    return np.stack([np.cos(lat) * np.sin(lon), np.sin(lat), np.cos(lat) * np.cos(lon)], axis=-1)
+
+
+def _normalize(v: np.ndarray) -> np.ndarray:
+    return v / np.linalg.norm(v, axis=-1, keepdims=True)
+
+
+def _chunked(fn, points: np.ndarray, chunk: int = 100_000) -> np.ndarray:
+    return np.concatenate([fn(points[i:i + chunk]) for i in range(0, len(points), chunk)])
 
 
 # ---------------------------------------------------------------------------
@@ -113,206 +95,128 @@ def _arc_points(p0: np.ndarray, p1: np.ndarray, n: int) -> np.ndarray:
 
 class RegionManager(MapPlugin):
     """
-    Partitions the globe into cultural/geographical regions via SphericalVoronoi.
+    Provinces and seas of a world.
 
     Parameters
     ----------
-    world     : WorldManager   the world to partition
-    n_regions : int            number of Voronoi seed points (default 1000)
+    world          : WorldManager  the world to divide
+    n_seeds        : int           seeds drawn on the whole sphere (5000 to 10000 recommended)
+    n_mesh         : int           Fibonacci mesh points used for the growth
+    sea_keep       : float         fraction of sea seeds kept
+    warp_amplitude : float         domain warp strength, in radians (0 disables it)
+    min_island     : int           mesh points an unseeded land mass or water body needs to become
+                                   a region of its own
     """
 
-    name = 'regions'
-
-    def __init__(self, world: WorldManager, n_regions: int = 1000):
-        super().__init__(RegionManager.name)
+    def __init__(self, world, n_seeds: int = 5000, n_mesh: int = 1_000_000, sea_keep: float = 0.1,
+                 warp_amplitude: float = 0.006, min_island: int = 40, verbose: bool = False):
+        super().__init__('regions')
         self.__world = world
-        self.__rng = np.random.default_rng(world.seed + 7)
-        self.__build(n_regions)
+        self.__verbose = verbose
+        self.__tree = None
+        self.__params = {'n_seeds': n_seeds, 'n_mesh': n_mesh, 'sea_keep': sea_keep,
+                         'warp_amplitude': warp_amplitude, 'min_island': min_island,
+                         'world_seed': int(world.seed)}
+        self.__notes: dict[int, dict] = {}
+        self.__build()
 
     # ------------------------------------------------------------------
-    # Public graph access
+    # Public data access
     # ------------------------------------------------------------------
 
     @property
-    def region_graph(self) -> nx.Graph:
-        """Undirected graph of regions. Nodes and edges as described in module docstring."""
-        return self.__graph
+    def params(self) -> dict:
+        return dict(self.__params)
+
+    @property
+    def n_regions(self) -> int:
+        return len(self.__seeds)
+
+    @property
+    def is_sea(self) -> np.ndarray:
+        return self.__is_sea
+
+    @property
+    def area_km2(self) -> np.ndarray:
+        return self.__area
+
+    @property
+    def mean_height(self) -> np.ndarray:
+        return self.__mean_height
+
+    @property
+    def biome(self) -> np.ndarray:
+        return self.__biome
+
+    @property
+    def seeds(self) -> np.ndarray:
+        return self.__seeds
+
+    @property
+    def mesh_owner(self) -> np.ndarray:
+        """Region of every point of the Fibonacci mesh (fibonacci_sphere(len(mesh_owner)))."""
+        return self.__owner
+
+    def borders(self) -> list[tuple[int, int, np.ndarray]]:
+        """All border polylines as (region_a, region_b, points (k, 3))."""
+        return [(int(a), int(b), self.__vertices[self.__offsets[k]:self.__offsets[k + 1]])
+                for k, (a, b) in enumerate(self.__pairs)]
+
+    def neighbours(self, region: int) -> list[int]:
+        """Regions sharing a border with ``region``."""
+        p = self.__pairs
+        return sorted(set(p[p[:, 0] == region, 1].tolist()) | set(p[p[:, 1] == region, 0].tolist()))
+
+    def region_at(self, points: np.ndarray) -> np.ndarray:
+        """Region id of one or more unit-sphere points, shape (..., 3) -> (...)."""
+        points = np.asarray(points, dtype=np.float64)
+        _, idx = self.__mesh_tree().query(points.reshape(-1, 3))
+        return self.__owner[idx].reshape(points.shape[:-1]).astype(int)
 
     # ------------------------------------------------------------------
     # MapPlugin interface
     # ------------------------------------------------------------------
 
-    def feature_map(self, points: np.ndarray, heights_map: np.ndarray,
-                    dimensions: tuple[int, int]) -> np.ndarray:
+    def feature_map(self, points: np.ndarray, heights_map: np.ndarray, dimensions) -> np.ndarray:
         """
-        Return a uint8 boundary mask of shape (W, H).
-        1 = boundary pixel, 0 = interior.
-
-        Waypoints are built lazily on the first call and reused on subsequent
-        calls.  The Dijkstra paths are recomputed fresh every call so the
-        boundary always matches the current pixel-grid resolution exactly.
+        uint8 mask of the grid ``points`` (shape (A, B, 3)): BORDER_LAND, BORDER_COAST or BORDER_SEA
+        where a cached border passes, BORDER_NONE elsewhere. Works for whole-world maps and local
+        patches: borders are densified to half a pixel and snapped to the nearest grid point.
         """
-        W, H = points.shape[:2]
-        result = np.zeros((W, H), dtype=np.uint8)
+        shape = points.shape[:-1]
+        flat = points.reshape(-1, 3)
+        result = np.zeros(len(flat), dtype=np.uint8)
+        r, c = shape[0] // 2, shape[1] // 2
+        steps = [np.arccos(np.clip(points[r, c] @ points[min(r + 1, shape[0] - 1), c], -1, 1)),
+                 np.arccos(np.clip(points[r, c] @ points[r, min(c + 1, shape[1] - 1)], -1, 1))]
+        pixel = max(max(steps), 1e-6)
 
-        pts_flat = points.reshape(-1, 3)   # (W*H, 3)
+        mean = flat.mean(axis=0)
+        local = np.linalg.norm(mean) > 0.5            # a patch, not the whole globe
+        if local:
+            centre = _normalize(mean)
+            radius = np.arccos(np.clip(flat @ centre, -1, 1)).max() + 0.02
+        tree = cKDTree(flat)
 
-        # Angular size of one pixel (approximate)
-        pixel_angle = np.pi / max(W, H)
-
-        # ------------------------------------------------------------------
-        # Local helpers
-        # ------------------------------------------------------------------
-
-        def project(pos3d: np.ndarray) -> tuple[int, int] | None:
-            """Map a unit-sphere point to (row, col), or None if off-map."""
-            dots = pts_flat @ pos3d
-            idx = int(np.argmax(dots))
-            if np.arccos(np.clip(dots[idx], -1.0, 1.0)) > pixel_angle * 4:
-                return None
-            return idx // H, idx % H
-
-        def draw_line(r0: int, c0: int, r1: int, c1: int):
-            """Bresenham line — marks pixels in result in-place."""
-            dr = abs(r1 - r0); dc = abs(c1 - c0)
-            sr = 1 if r0 < r1 else -1
-            sc = 1 if c0 < c1 else -1
-            err = dr - dc
-            r, c = r0, c0
-            for _ in range(dr + dc + 1):
-                if 0 <= r < W and 0 <= c < H:
-                    result[r, c] = 1
-                if r == r1 and c == c1:
-                    break
-                e2 = 2 * err
-                if e2 > -dc:
-                    err -= dc; r += sr
-                if e2 < dr:
-                    err += dr; c += sc
-
-        def dijkstra_ridge(r0: int, c0: int, r1: int, c1: int,
-                           corridor_pts: np.ndarray, corridor_angle: float) -> list[tuple[int, int]]:
-            """
-            Terrain-aware Dijkstra from (r0,c0) to (r1,c1) on the pixel grid.
-
-            Cost function
-            -------------
-            step_cost(A → B) = base_dist / (1 + max(0, h[B]))
-
-            High pixels are cheap (ridges preferred), low/ocean pixels are
-            expensive.  base_dist is 1 for cardinal steps, √2 for diagonals.
-
-            Corridor constraint
-            -------------------
-            Only pixels whose 3-D position is within `corridor_angle` of at
-            least one point in `corridor_pts` (the sub-arc midpoints) are
-            considered, keeping each search strictly local.
-
-            Returns the pixel path as a list of (row, col) tuples, or an
-            empty list if no path is found (e.g. both endpoints off-map).
-            """
-            # Build a boolean corridor mask on the pixel grid.
-            # corridor_pts: (m, 3) unit vectors along the sub-arc.
-            # A pixel at pts_flat[i] is inside the corridor iff
-            #   min_j angle(pts_flat[i], corridor_pts[j]) ≤ corridor_angle
-            # which is equivalent to max_j dot ≥ cos(corridor_angle).
-            cos_thresh = np.cos(corridor_angle)
-            # (W*H, m) dot products; keep pixel if any column exceeds threshold
-            in_corridor_flat = (pts_flat @ corridor_pts.T).max(axis=1) >= cos_thresh
-            in_corridor = in_corridor_flat.reshape(W, H)
-
-            dist = np.full((W, H), np.inf)
-            prev: dict[tuple[int, int], tuple[int, int]] = {}
-            dist[r0, c0] = 0.0
-            heap: list[tuple[float, int, int]] = [(0.0, r0, c0)]
-            target = (r1, c1)
-
-            while heap:
-                d, r, c = heapq.heappop(heap)
-                if (r, c) == target:
-                    # Reconstruct path
-                    path: list[tuple[int, int]] = []
-                    cur: tuple[int, int] = (r, c)
-                    while cur in prev:
-                        path.append(cur)
-                        cur = prev[cur]
-                    path.append((r0, c0))
-                    path.reverse()
-                    return path
-                if d > dist[r, c]:
-                    continue
-                for dr, dc_ in [(-1, 0), (1, 0), (0, -1), (0, 1),
-                                 (-1, -1), (-1, 1), (1, -1), (1, 1)]:
-                    nr, nc = r + dr, c + dc_
-                    if not (0 <= nr < W and 0 <= nc < H):
-                        continue
-                    if not in_corridor[nr, nc]:
-                        continue
-                    base = 1.0 if (dr == 0 or dc_ == 0) else 1.4142135623730951
-                    h_val = heights_map[nr, nc]
-                    step_cost = base / (1.0 + max(0.0, float(h_val)))
-                    nd = d + step_cost
-                    if nd < dist[nr, nc]:
-                        dist[nr, nc] = nd
-                        prev[(nr, nc)] = (r, c)
-                        heapq.heappush(heap, (nd, nr, nc))
-
-            return []   # target unreachable within corridor
-
-        # ------------------------------------------------------------------
-        # Main loop over edges
-        # ------------------------------------------------------------------
-
-        for u, v, edata in self.__graph.edges(data=True):
-
-            # Lazy waypoint initialisation
-            waypoints = edata.get('boundary_waypoints')
-            if waypoints is None:
-                waypoints = self.__make_boundary_waypoints(u, v)
-                self.__graph[u][v]['boundary_waypoints'] = waypoints
-
-            # Project all waypoints to pixel coordinates.
-            # waypoints shape: (k+2, 3) — includes the two Voronoi vertex endpoints.
-            px_waypoints: list[tuple[tuple[int, int], np.ndarray]] = []
-            for wp in waypoints:
-                px = project(wp)
-                if px is not None:
-                    px_waypoints.append((px, wp))
-
-            if len(px_waypoints) < 2:
-                continue   # edge entirely outside the visible map patch
-
-            # Run Dijkstra for each consecutive pair of projected waypoints
-            for i in range(len(px_waypoints) - 1):
-                (r0, c0), wp0 = px_waypoints[i]
-                (r1, c1), wp1 = px_waypoints[i + 1]
-
-                if (r0, c0) == (r1, c1):
-                    result[r0, c0] = 1
-                    continue
-
-                # Sub-arc angular length drives the corridor width
-                sub_arc_len = float(np.arccos(np.clip(wp0 @ wp1, -1.0, 1.0)))
-                corridor_angle = max(sub_arc_len * _CORRIDOR_FACTOR, pixel_angle * 3)
-
-                # Corridor reference points: a handful of points along the sub-arc
-                n_ref = max(2, int(sub_arc_len / pixel_angle / 4))
-                corridor_pts = _arc_points(wp0, wp1, n_ref)   # (n_ref, 3)
-
-                path = dijkstra_ridge(r0, c0, r1, c1, corridor_pts, corridor_angle)
-
-                if not path:
-                    # Dijkstra found no path (corridor too tight or endpoints
-                    # are the same pixel) — fall back to a straight Bresenham line
-                    draw_line(r0, c0, r1, c1)
-                    continue
-
-                # Connect path pixels with Bresenham (path is already pixel-contiguous,
-                # but draw_line handles the single-pixel case cleanly too)
-                for j in range(len(path) - 1):
-                    draw_line(path[j][0], path[j][1], path[j + 1][0], path[j + 1][1])
-
-        return result
+        for a, b, line in self.borders():
+            if local and np.arccos(np.clip(line @ centre, -1, 1)).min() > radius:
+                continue
+            seg_len = np.arccos(np.clip(np.einsum('ij,ij->i', line[:-1], line[1:]), -1, 1))
+            n = (seg_len / (pixel * 0.5)).astype(int) + 1
+            t = np.concatenate([np.arange(k) / k for k in n])[:, None]
+            p0 = np.repeat(line[:-1], n, axis=0)
+            p1 = np.repeat(line[1:], n, axis=0)
+            dense = np.vstack([_normalize(p0 * (1 - t) + p1 * t), line[-1:]])
+            dist, idx = tree.query(dense, distance_upper_bound=pixel)
+            idx = idx[np.isfinite(dist)]
+            sea_a, sea_b = self.__is_sea[a], self.__is_sea[b]
+            if sea_a and sea_b:
+                result[idx] = np.where(result[idx] == BORDER_NONE, BORDER_SEA, result[idx])
+            elif sea_a or sea_b:
+                result[idx] = BORDER_COAST
+            else:
+                result[idx] = np.where(result[idx] == BORDER_COAST, BORDER_COAST, BORDER_LAND)
+        return result.reshape(shape)
 
     # ------------------------------------------------------------------
     # Save / Load
@@ -320,188 +224,226 @@ class RegionManager(MapPlugin):
 
     def save(self, directory: str):
         os.makedirs(directory, exist_ok=True)
-        g = self.__graph
-
-        nodes = list(g.nodes())
-        node_index = {n: i for i, n in enumerate(nodes)}
-
-        positions = np.array([g.nodes[n]['pos']         for n in nodes], dtype=np.float64)
-        heights   = np.array([g.nodes[n]['height']      for n in nodes], dtype=np.float64)
-        biomes    = np.array([int(g.nodes[n]['biome'])  for n in nodes], dtype=np.int32)
-
-        cultures  = {str(i): g.nodes[n]['culture']  for i, n in enumerate(nodes) if g.nodes[n]['culture']  is not None}
-        languages = {str(i): g.nodes[n]['language'] for i, n in enumerate(nodes) if g.nodes[n]['language'] is not None}
-
-        edge_u, edge_v, edge_w = [], [], []
-        wp_index: dict[int, int] = {}   # edge index → position in wp_arrays
-        wp_arrays: list[np.ndarray] = []
-
-        for ei, (u, v, edata) in enumerate(g.edges(data=True)):
-            edge_u.append(node_index[u])
-            edge_v.append(node_index[v])
-            edge_w.append(edata['weight'])
-            wp = edata.get('boundary_waypoints')
-            if wp is not None:
-                wp_index[ei] = len(wp_arrays)
-                wp_arrays.append(wp)
-
-        edges_arr = np.array([edge_u, edge_v, edge_w], dtype=np.float64).T   # (E, 3)
-
-        if wp_arrays:
-            wp_concat  = np.concatenate(wp_arrays, axis=0)                          # (total_pts, 3)
-            wp_lengths = np.array([len(w) for w in wp_arrays], dtype=np.int32)
-            wp_offsets = np.concatenate([[0], np.cumsum(wp_lengths)])                # (n_arrays+1,)
-            wp_edge_map = np.array(sorted(wp_index.items()), dtype=np.int32)         # (n, 2)
-        else:
-            wp_concat   = np.empty((0, 3), dtype=np.float64)
-            wp_offsets  = np.array([0], dtype=np.int32)
-            wp_edge_map = np.empty((0, 2), dtype=np.int32)
-
-        np.savez(
-            os.path.join(directory, 'regions_graph.npz'),
-            positions=positions,
-            heights=heights,
-            biomes=biomes,
-            edges=edges_arr,
-            wp_concat=wp_concat,
-            wp_offsets=wp_offsets,
-            wp_edge_map=wp_edge_map,
-        )
-
+        np.savez_compressed(os.path.join(directory, 'regions.npz'),
+                            owner=self.__owner.astype(np.int16), seeds=self.__seeds.astype(np.float32),
+                            is_sea=self.__is_sea, area_km2=self.__area.astype(np.float32),
+                            mean_height=self.__mean_height.astype(np.float32), biome=self.__biome.astype(np.int16),
+                            vertices=self.__vertices.astype(np.float32), line_offsets=self.__offsets,
+                            line_pairs=self.__pairs.astype(np.int16))
+        meta = {'params': self.__params,
+                'regions': [{'id': i, 'kind': 'sea' if self.__is_sea[i] else 'land', **self.__notes.get(i, {})}
+                            for i in range(self.n_regions)]}
         with open(os.path.join(directory, 'regions_meta.json'), 'w') as f:
-            json.dump({'cultures': cultures, 'languages': languages}, f, indent=2)
+            json.dump(meta, f, indent=1)
 
     def load(self, directory: str, **kwargs):
-        self.__world = kwargs['world']
-        self.__rng   = np.random.default_rng(self.__world.seed + 7)
-
-        data = np.load(os.path.join(directory, 'regions_graph.npz'))
-        positions   = data['positions']    # (N, 3)
-        heights     = data['heights']      # (N,)
-        biomes      = data['biomes']       # (N,)
-        edges_arr   = data['edges']        # (E, 3)
-        wp_concat   = data['wp_concat']    # (total_pts, 3)
-        wp_offsets  = data['wp_offsets']   # (n_arrays+1,)
-        wp_edge_map = data['wp_edge_map']  # (n, 2)
-
+        self.__world = kwargs.get('world')
+        self.__verbose = False
+        self.__tree = None
+        d = np.load(os.path.join(directory, 'regions.npz'))
+        self.__owner = d['owner'].astype(np.int32)
+        self.__seeds = d['seeds'].astype(np.float64)
+        self.__is_sea = d['is_sea'].astype(bool)
+        self.__area = d['area_km2'].astype(np.float64)
+        self.__mean_height = d['mean_height'].astype(np.float64)
+        self.__biome = d['biome'].astype(int)
+        self.__vertices = d['vertices'].astype(np.float64)
+        self.__offsets = d['line_offsets'].astype(np.int64)
+        self.__pairs = d['line_pairs'].astype(int).reshape(-1, 2)
         with open(os.path.join(directory, 'regions_meta.json')) as f:
             meta = json.load(f)
-        cultures  = meta.get('cultures',  {})
-        languages = meta.get('languages', {})
-
-        wp_lookup: dict[int, np.ndarray] = {}
-        for edge_idx, arr_idx in wp_edge_map:
-            lo = int(wp_offsets[arr_idx])
-            hi = int(wp_offsets[arr_idx + 1])
-            wp_lookup[int(edge_idx)] = wp_concat[lo:hi]
-
-        self.__graph = nx.Graph()
-        keys: list[tuple] = []
-        for i in range(len(positions)):
-            key = tuple(positions[i])
-            keys.append(key)
-            self.__graph.add_node(key,
-                pos=positions[i],
-                height=float(heights[i]),
-                biome=Biome(int(biomes[i])),
-                culture=cultures.get(str(i)),
-                language=languages.get(str(i)),
-            )
-
-        for ei, (ui, vi, w) in enumerate(edges_arr):
-            u = keys[int(ui)]
-            v = keys[int(vi)]
-            wp = wp_lookup.get(ei)
-            # _shared_vertices is not needed after load — waypoints are already built
-            self.__graph.add_edge(u, v,
-                weight=float(w),
-                boundary_waypoints=wp,
-                _shared_vertices=None,
-            )
-
-        # Restore the SphericalVoronoi so __make_boundary_waypoints can be called
-        # for any edge that still has boundary_waypoints=None after loading.
-        # The seed positions are the node positions themselves.
-        sv = SphericalVoronoi(positions)
-        sv.sort_vertices_of_regions()
-        self.__sv = sv
+        self.__params = meta['params']
+        self.__notes = {r['id']: {k: v for k, v in r.items() if k not in ('id', 'kind')} for r in meta['regions']}
 
     # ------------------------------------------------------------------
-    # Internal build
+    # Build
     # ------------------------------------------------------------------
 
-    def __build(self, n_regions: int):
-        # ---- Ensure BiomePlugin is available ----
-        biome_plugin = self.__world.get_plugin('biomes')
-        if biome_plugin is None:
-            biome_plugin = BiomePlugin()
-            self.__world.add_plugin(biome_plugin)
+    def __log(self, *args):
+        if self.__verbose:
+            print('[regions]', *args, flush=True)
 
-        # ---- Seed points and Voronoi tessellation ----
-        seeds = _random_dirs(n_regions, self.__rng)
-        sv = SphericalVoronoi(seeds)
-        sv.sort_vertices_of_regions()
-        self.__sv = sv
+    def __mesh_tree(self) -> cKDTree:
+        if self.__tree is None:
+            self.__tree = cKDTree(fibonacci_sphere(len(self.__owner)))
+        return self.__tree
 
-        # ---- Heights and biomes at each seed ----
-        heights = self.__world.point_height(seeds)   # (N,)
-        lat = _latitude(seeds)
-        T   = _temperature_index(lat, heights)
-        P   = _precipitation_index(lat, heights)
-        biomes = _classify(heights, T, P)            # (N,) int32
+    def __build(self):
+        p = self.__params
+        world = self.__world
+        rng = np.random.default_rng(world.seed + 7)
 
-        # ---- Build adjacency graph ----
-        self.__graph = nx.Graph()
-        keys: list[tuple] = []
-        for i, pos in enumerate(seeds):
-            key = tuple(pos)
-            keys.append(key)
-            self.__graph.add_node(key,
-                pos=pos,
-                height=float(heights[i]),
-                biome=Biome(int(biomes[i])),
-                culture=None,
-                language=None,
-            )
+        # ---- mesh and altitudes
+        mesh = fibonacci_sphere(p['n_mesh'])
+        heights = _chunked(world.point_height, mesh)
+        land = heights > 0
+        self.__log(f'mesh: {len(mesh)} points, {land.mean():.1%} land')
 
-        regions = sv.regions
-        min_idx = [min(r) for r in regions]
-        max_idx = [max(r) for r in regions]
+        tree = cKDTree(mesh)
+        self.__tree = tree
+        dist, nbr = tree.query(mesh, k=7)
+        dist, nbr = dist[:, 1:], nbr[:, 1:]
 
-        for i in range(len(regions)):
-            for j in range(i + 1, len(regions)):
-                if min_idx[j] > max_idx[i]:
-                    continue
-                if min_idx[i] > max_idx[j]:
-                    continue
-                shared = list(set(regions[i]) & set(regions[j]))
-                if len(shared) >= 2:
-                    arc_len = float(np.arccos(np.clip(seeds[i] @ seeds[j], -1.0, 1.0)))
-                    self.__graph.add_edge(keys[i], keys[j],
-                        weight=arc_len,
-                        boundary_waypoints=None,
-                        _shared_vertices=shared,
-                    )
+        # ---- seeds: every land seed, sea_keep of the sea seeds
+        seeds = _random_dirs(p['n_seeds'], rng)
+        seed_nodes = tree.query(seeds)[1]
+        keep = land[seed_nodes] | (rng.random(len(seeds)) < p['sea_keep'])
+        seed_nodes = np.unique(seed_nodes[keep])          # two seeds on one mesh point count once
+        self.__log(f'seeds: {int(land[seed_nodes].sum())} land, {int((~land[seed_nodes]).sum())} sea')
 
-    def __make_boundary_waypoints(self, u: tuple, v: tuple) -> np.ndarray:
-        """
-        Build waypoints for the boundary arc between regions u and v.
+        # ---- step costs; only edges joining two points of the same kind exist
+        a = np.repeat(np.arange(len(mesh)), nbr.shape[1])
+        b = nbr.ravel()
+        d = dist.ravel()
+        same = land[a] == land[b]
+        a, b, d = a[same], b[same], d[same]
+        ha, hb = heights[a], heights[b]
+        cost = d.copy()
+        on_land = land[a]
+        cost[on_land] *= 1 + (np.maximum(ha, hb)[on_land].clip(0) / 800.0) ** 2   # highlands are hard to cross
+        cost[on_land] += d[on_land] * 4 * np.maximum(0, hb - ha)[on_land] / 300.0  # climbing is hard
+        river = self.__river_mask(world, tree, len(mesh))
+        if river is not None:
+            onto_river = on_land & river[b] & ~river[a]
+            cost[onto_river] += d[onto_river] * 15                                  # rivers are natural borders
+        graph = csr_matrix((cost, (a, b)), shape=(len(mesh), len(mesh)))
 
-        The two shared Voronoi vertices A and B are the fixed endpoints.
-        k interior waypoints are placed evenly on the great-circle arc A→B,
-        with k proportional to arc length (so short edges get few waypoints).
+        # ---- multi-source growth (land and sea are disconnected, so they grow independently)
+        _, _, owner_node = dijkstra(graph, directed=True, indices=seed_nodes, min_only=True,
+                                    return_predecessors=True)
+        owner_node = owner_node.astype(np.int64)        # mesh index of the winning seed, negative if unreached
+        self.__log('growth done')
 
-        Returns shape (k+2, 3) — A, p1, …, pk, B.
-        """
-        edata = self.__graph[u][v]
-        shared_indices = edata['_shared_vertices']
+        # ---- land masses and water bodies that no seed reached
+        n_comp, comp = connected_components(graph, directed=False)
+        new_seed_nodes = []
+        unreached = owner_node < 0
+        if unreached.any():
+            sizes = np.bincount(comp[unreached], minlength=n_comp)
+            for c in np.flatnonzero(sizes >= p['min_island']):
+                members = np.flatnonzero((comp == c) & unreached)
+                centre = _normalize(mesh[members].mean(axis=0))
+                node = members[np.argmax(mesh[members] @ centre)]
+                owner_node[members] = node
+                new_seed_nodes.append(node)
+            rest = np.flatnonzero(owner_node < 0)
+            for kind in (True, False):
+                todo = rest[land[rest] == kind]
+                done = np.flatnonzero((owner_node >= 0) & (land == kind))
+                if len(todo) and len(done):
+                    owner_node[todo] = owner_node[done[cKDTree(mesh[done]).query(mesh[todo])[1]]]
+        all_seed_nodes = np.concatenate([seed_nodes, np.array(new_seed_nodes, dtype=np.int64)])
+        region_of_node = np.full(len(mesh), -1)
+        region_of_node[all_seed_nodes] = np.arange(len(all_seed_nodes))
+        owner = region_of_node[owner_node]
+        self.__log(f'regions: {len(all_seed_nodes)} ({len(new_seed_nodes)} for unseeded islands or water bodies)')
 
-        v0 = self.__sv.vertices[shared_indices[0]]
-        v1 = self.__sv.vertices[shared_indices[1]]
+        # ---- light domain warp, never across the coast
+        if p['warp_amplitude'] > 0:
+            perlin = world._WorldManager__perlin
+            freq = 0.5 / p['warp_amplitude']
+            offset = np.stack([_chunked(lambda q, k=k: perlin(q * freq, 3, rng=np.random.default_rng(world.seed + 100 + k)),
+                                        mesh) for k in range(3)], axis=-1)
+            target = tree.query(_normalize(mesh + p['warp_amplitude'] * offset))[1]
+            owner = np.where(land[target] == land, owner[target], owner)
+            owner[all_seed_nodes] = np.arange(len(all_seed_nodes))    # a region always keeps its seed
 
-        arc_len = float(np.arccos(np.clip(v0 @ v1, -1.0, 1.0)))
+        # ---- per-region data
+        n_reg = len(all_seed_nodes)
+        counts = np.bincount(owner, minlength=n_reg)
+        self.__owner = owner.astype(np.int32)
+        self.__seeds = mesh[all_seed_nodes]
+        self.__is_sea = ~land[all_seed_nodes]
+        self.__area = counts * (4 * np.pi * PLANET_RADIUS_KM ** 2 / len(mesh))
+        self.__mean_height = np.bincount(owner, weights=heights, minlength=n_reg) / np.maximum(counts, 1)
+        lat = _latitude(mesh)
+        biomes = _classify(heights, _temperature_index(lat, heights), _precipitation_index(lat, heights))
+        n_b = int(biomes.max()) + 1
+        self.__biome = np.bincount(owner * n_b + biomes, minlength=n_reg * n_b).reshape(n_reg, n_b).argmax(axis=1)
 
-        # Total points including both endpoints; minimum 2 (just A and B)
-        n_total = max(2, int(arc_len * _WAYPOINTS_PER_RADIAN) + 2)
+        # ---- vector borders
+        self.__extract_borders(mesh, owner)
+        self.__log(f'borders: {len(self.__pairs)} polylines, {len(self.__vertices)} vertices')
 
-        return _arc_points(v0, v1, n_total)   # (n_total, 3)
+    @staticmethod
+    def __river_mask(world, tree: cKDTree, n: int):
+        """Mesh points lying on a river of the world's hydrography plugin, or None without one."""
+        hydro = world.get_plugin('hydrography') if hasattr(world, 'get_plugin') else None
+        if hydro is None:
+            return None
+        g = hydro.river_graph
+        pos = np.array([g.nodes[k]['pos'] for k in g.nodes if not g.nodes[k].get('lake')])
+        mask = np.zeros(n, bool)
+        if len(pos):
+            mask[tree.query(pos)[1]] = True
+        return mask
+
+    def __extract_borders(self, mesh: np.ndarray, owner: np.ndarray):
+        """Marching triangles on the mesh's Delaunay triangulation, then chaining into polylines."""
+        tri = ConvexHull(mesh).simplices                                       # (T, 3)
+        lab = owner[tri]
+        T = len(tri)
+        e = np.concatenate([tri[:, [0, 1]], tri[:, [1, 2]], tri[:, [2, 0]]])   # edge k of triangle t at k*T+t
+        e.sort(axis=1)
+        uniq, inv = np.unique(e, axis=0, return_inverse=True)
+        inv = inv.ravel()
+        diff = np.stack([lab[:, 0] != lab[:, 1], lab[:, 1] != lab[:, 2], lab[:, 2] != lab[:, 0]], axis=1)
+        n_diff = diff.sum(axis=1)
+
+        # nodes: midpoint of mesh edge i -> i; centre of triangle t -> len(uniq) + t
+        seg_u, seg_v, seg_pair = [], [], []
+        two = np.flatnonzero(n_diff == 2)          # one vertex differs from the other two
+        if len(two):
+            ks = np.argwhere(diff[two])[:, 1].reshape(-1, 2)
+            seg_u.append(inv[ks[:, 0] * T + two])
+            seg_v.append(inv[ks[:, 1] * T + two])
+            agree = 3 - ks[:, 0] - ks[:, 1]       # the edge whose two ends share a region
+            seg_pair.append(np.sort(np.stack([lab[two, agree], lab[two, (agree + 2) % 3]], 1), axis=1))
+        three = np.flatnonzero(n_diff == 3)        # three regions meet: three segments to the centre
+        for k in range(3):
+            if len(three):
+                seg_u.append(len(uniq) + three)
+                seg_v.append(inv[k * T + three])
+                seg_pair.append(np.sort(np.stack([lab[three, k], lab[three, (k + 1) % 3]], 1), axis=1))
+        seg_u = np.concatenate(seg_u)
+        seg_v = np.concatenate(seg_v)
+        seg_pair = np.concatenate(seg_pair)
+        node_pos = np.concatenate([_normalize(mesh[uniq[:, 0]] + mesh[uniq[:, 1]]),
+                                   _normalize(mesh[tri].sum(axis=1))])
+
+        # chain the segments of each pair of regions into polylines
+        order = np.lexsort((seg_pair[:, 1], seg_pair[:, 0]))
+        seg_u, seg_v, seg_pair = seg_u[order], seg_v[order], seg_pair[order]
+        starts = np.flatnonzero(np.r_[True, np.any(seg_pair[1:] != seg_pair[:-1], axis=1)])
+        ends = np.r_[starts[1:], len(seg_u)]
+        chain: list[int] = []
+        offsets = [0]
+        pairs = []
+        for s, t in zip(starts, ends):
+            adj: dict[int, list[int]] = {}
+            for u, v in zip(seg_u[s:t].tolist(), seg_v[s:t].tolist()):
+                adj.setdefault(u, []).append(v)
+                adj.setdefault(v, []).append(u)
+            seen: set[tuple[int, int]] = set()
+            for start in [n for n, nb in adj.items() if len(nb) != 2] + list(adj):   # open lines first, then loops
+                for nxt in adj[start]:
+                    if (start, nxt) in seen:
+                        continue
+                    line = [start]
+                    prev, cur = start, nxt
+                    seen.add((prev, cur)); seen.add((cur, prev))
+                    while True:
+                        line.append(cur)
+                        if len(adj[cur]) != 2 or cur == start:
+                            break
+                        n2 = adj[cur][0] if adj[cur][0] != prev else adj[cur][1]
+                        if (cur, n2) in seen:
+                            break
+                        seen.add((cur, n2)); seen.add((n2, cur))
+                        prev, cur = cur, n2
+                    chain.extend(line)
+                    offsets.append(len(chain))
+                    pairs.append(seg_pair[s])
+        self.__vertices = node_pos[np.array(chain, dtype=np.int64)]
+        self.__offsets = np.array(offsets, dtype=np.int64)
+        self.__pairs = np.array(pairs, dtype=int).reshape(-1, 2)

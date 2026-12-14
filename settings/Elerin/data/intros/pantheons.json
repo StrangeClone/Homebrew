@@ -1,0 +1,24 @@
+{
+  "id": "pantheons",
+  "name": "The nature of the gods",
+  "summary": "What Elerin calls gods: spirits, ascended mortals and planar beings.",
+  "body": "The beings that inhabitants of Elerin call \"gods\" may differ greatly in nature. In general, they're all immortal and have great magical powers, usually their divination powers are strong enough to observe the life of the mortals from their homes and interfere if they consider it necessary. The creatures corresponding to these characteristics are various, but in general they can be divided into three main categories.",
+  "sections": [
+    {
+      "heading": "Spirit",
+      "text": "The term \"spirit\" refers to all those incorporeal beigns that sometimes manifest in the universe. They are made of a different matter with respect to \"normal\" beings, and the \"normal\" matter and their matter apparently interact really weakly. The only spirits that the mortals are able to notice are those intelligent enough to use magic to manifest, influencing the \"normal\" matter. Only a small number of spirits are powerful enough to be considered gods, though."
+    },
+    {
+      "heading": "Ascended mortals",
+      "text": "The term refers to those mortals whose magic power allowed them to achieve immortality. An important example are the Errants, created by the Naks as spies, and those necromancers powerful enough to turn into undead lords of some kind."
+    },
+    {
+      "heading": "Planar beings",
+      "text": "The term refers to those inhabitants of other planes powerful enough to spread their influence to Elerin, like the lords of the Fiends and the Celestial Guardians. Some of these alien beings are naturally immortals, other have really long lifespans, but all are naturally capable of great magic."
+    }
+  ],
+  "related": [
+    "ancient_gods",
+    "primal_spirits"
+  ]
+}

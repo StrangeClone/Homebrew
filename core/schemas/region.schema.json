@@ -1,0 +1,91 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://homebrew.local/schemas/region.schema.json",
+  "title": "Region",
+  "description": "A province, valley, forest, mountain range... inside a nation or area. Places point to it. One file per region in <layer>/regions/<id>.json.",
+  "type": "object",
+  "required": [
+    "id",
+    "name"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "$ref": "common.schema.json#/$defs/id"
+    },
+    "name": {
+      "type": "string"
+    },
+    "setting": {
+      "type": "string",
+      "description": "Optional, informative: the setting this entry was written for. Where the file lives decides which settings use it."
+    },
+    "nation": {
+      "$ref": "common.schema.json#/$defs/id",
+      "description": "Id of the nation or area it belongs to."
+    },
+    "terrain": {
+      "type": "string",
+      "description": "E.g. 'grassland', 'mountains', 'jungle'."
+    },
+    "climate": {
+      "type": "string"
+    },
+    "summary": {
+      "$ref": "common.schema.json#/$defs/summary"
+    },
+    "description": {
+      "type": "string",
+      "description": "Overview. Markdown allowed."
+    },
+    "features": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string",
+            "description": "Description. Markdown allowed."
+          }
+        }
+      },
+      "description": "Notable landmarks and natural features."
+    },
+    "inhabitants": {
+      "type": "string",
+      "description": "Who lives there. Markdown allowed."
+    },
+    "dangers": {
+      "type": "string",
+      "description": "Creatures, hazards, threats. Markdown allowed."
+    },
+    "resources": {
+      "type": "string",
+      "description": "What can be found or traded. Markdown allowed."
+    },
+    "related": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Ids of related entries."
+    },
+    "gm_notes": {
+      "type": "string",
+      "description": "Secrets and notes for the GM only; never read aloud to players. Markdown allowed."
+    },
+    "tags": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  }
+}

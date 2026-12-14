@@ -48,8 +48,9 @@ DEFAULT_ROOT = HERE.parents[1]          # Homebrew/
 #: kind -> layout, schema name, label, sidebar section, and whether setting.json can remove it.
 #: layout "list": one JSON file holding a list; "multi_list": a folder of list files (spells, by school);
 #: "folder": a folder with one entry per file; "calendar": settings/<S>/<S>.calendar.json.
-def _k(layout, schema, label, section="Rules", removable=True):
-    return {"layout": layout, "schema": schema, "label": label, "section": section, "removable": removable}
+def _k(layout, schema, label, section="Rules", removable=True, group_by=("school", "category", "kind", "group")):
+    return {"layout": layout, "schema": schema, "label": label, "section": section, "removable": removable,
+            "group_by": list(group_by)}
 
 
 KINDS: dict[str, dict] = {
@@ -60,15 +61,39 @@ KINDS: dict[str, dict] = {
     "mechanics":      _k("list", "mechanic", "Mechanics"),
     "items":          _k("list", "item", "Items"),
     "spells":         _k("multi_list", "spell", "Spells"),
-    "species":        _k("folder", "species", "Species"),
+    "species":        _k("folder", "species", "Species", group_by=("group",)),
     "creatures":      _k("folder", "creature", "Creatures & NPCs"),
-    "articles":       _k("folder", "article", "Lore articles", "Lore", False),
+    "intros":         _k("folder", "intro", "Introductions", "Lore", False, ()),
     "species_groups": _k("folder", "species_group", "Species groups", "Lore", False),
-    "deities":        _k("folder", "deity", "Deities", "Lore", False),
     "pantheons":      _k("folder", "pantheon", "Pantheons", "Lore", False),
-    "eras":           _k("folder", "era", "History: eras", "Lore", False),
+    "deities":        _k("folder", "deity", "Deities", "Lore", False, ("pantheon",)),
+    "eras":           _k("folder", "era", "Eras", "Lore", False, ()),
+    "events":         _k("folder", "event", "Events, wars & legends", "Lore", False, ("era",)),
+    "nations":        _k("folder", "nation", "Nations & areas", "Lore", False, ("kind",)),
+    "regions":        _k("folder", "region", "Regions", "Lore", False, ("nation",)),
+    "places":         _k("folder", "place", "Cities & places", "Lore", False, ("region",)),
     "calendar":       _k("calendar", "calendar", "Calendar", "Lore", False),
 }
+
+
+def _n(key, label=None, *children):
+    """A node of the editor's tree: a data kind (key in KINDS) or a pure category (any other key).
+    Every node can have an introduction: intros/<key>.json."""
+    return {"key": key, "label": label or KINDS[key]["label"], "kind": key if key in KINDS else None,
+            "children": list(children)}
+
+
+TREE: list[dict] = [
+    {"section": "Rules", "nodes": [_n(k) for k in ("abilities", "skills", "techniques", "conditions", "mechanics",
+                                                    "items", "spells", "creatures")]},
+    {"section": "Lore", "nodes": [
+        _n("world", "World", _n("nations", None, _n("regions", None, _n("places")))),
+        _n("species_groups", None, _n("species")),
+        _n("pantheons", None, _n("deities")),
+        _n("history", "History", _n("eras"), _n("events")),
+        _n("calendar"),
+    ]},
+]
 
 
 # ---------------------------------------------------------------------------------------------- helpers
@@ -96,6 +121,7 @@ class Store:
         self.backup_root = self.root / ".editor_backups"
         self.session_stamp = _dt.datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
         self.lock = threading.Lock()
+        self.texture_lock = threading.Lock()
         self.schemas = self._load_schemas_module()
 
     # ---- library reuse
@@ -244,10 +270,11 @@ class Store:
     @staticmethod
     def _row(kind, e, layer, **flags) -> dict:
         d = {**e["data"], **e.get("row", {})}
-        group = d.get("school") or d.get("category") or d.get("kind") or d.get("group") or d.get("pantheon") or ""
+        group = next((d[f] for f in KINDS[kind]["group_by"] if d.get(f)), "")
         return {"kind": kind, "layer": layer, "file": e["file"], "index": e["index"],
                 "id": d.get("id", ""), "name": d.get("name", d.get("id", "")), "group": str(group),
-                "order": d.get("order") if isinstance(d.get("order"), (int, float)) else None,
+                "order": d.get("order") if isinstance(d.get("order"), (int, float))
+                else -d["years_ago"] if isinstance(d.get("years_ago"), int) else None,
                 "summary": d.get("summary", "") if isinstance(d.get("summary", ""), str) else "",
                 "status": d.get("status", ""), "error": e.get("error"), **flags}
 
@@ -389,6 +416,52 @@ class Store:
         finally:
             sys.path.remove(str(self.core_dir))
 
+    # ---- world map (rendered by mcp_servers/fantasy_maps, which needs numpy, scipy and networkx)
+    def maps_dir(self) -> Path:
+        return self.root / "mcp_servers" / "fantasy_maps"
+
+    def world_dir(self, setting: str | None) -> Path | None:
+        """The saved world shown on the globe: settings/<S>/world if the setting has one, else the
+        example world mcp_servers/fantasy_maps/basic."""
+        candidates = ([self.layer_dir(setting).parent / "world"] if setting else []) + [self.maps_dir() / "basic"]
+        return next((d for d in candidates if (d / "meta.json").is_file()), None)
+
+    TEXTURE_HEIGHT = 1024
+
+    def world_texture(self, setting: str | None, layer: str = "heights") -> Path:
+        """Path of a globe texture of the setting's world, rendered on first use and again whenever the
+        saved data is newer than the image. ``layer`` "heights": <world>/texture.png (altitudes, no
+        plugins); "regions": <world>/regions.png, a transparent overlay of the cached region borders.
+        Rendering runs texture.py in a separate process, so the editor itself stays standard-library only."""
+        world = self.world_dir(setting)
+        if world is None:
+            raise FileNotFoundError("no saved world map found (expected settings/<setting>/world or "
+                                    "mcp_servers/fantasy_maps/basic)")
+        if layer == "regions":
+            sources = list((world / "plugins" / "regions").glob("regions*"))
+            if not sources:
+                raise FileNotFoundError("this world has no regions yet: build them with the regions plugin "
+                                        "(region_manager.RegionManager) and save them in plugins/regions")
+            # twice the resolution of the altitudes, so that borders stay thin when zooming in
+            texture, extra = world / "regions.png", ["--regions", "--height", str(2 * self.TEXTURE_HEIGHT)]
+        else:
+            sources = [world / "meta.json", *world.glob("*.npz"), *(world / "geological_features").glob("*")]
+            # every pixel computed exactly (lod 1): interpolated altitudes would move the coastlines
+            # away from the ones of the regions plugin, which uses exact altitudes
+            texture, extra = world / "texture.png", ["--lod", "1"]
+        data_time = max(p.stat().st_mtime for p in sources)
+        with self.texture_lock:
+            if not texture.is_file() or texture.stat().st_mtime < data_time:
+                proc = subprocess.run([sys.executable, str(self.maps_dir() / "texture.py"), str(world), str(texture),
+                                       "--height", str(self.TEXTURE_HEIGHT), *extra],
+                                      capture_output=True, text=True, timeout=600)
+                if proc.returncode != 0 or not texture.is_file():
+                    last = (proc.stderr.strip().splitlines() or ["unknown error"])[-1]
+                    hint = (" Install the map generator's packages: pip install numpy scipy networkx"
+                            if "ModuleNotFoundError" in proc.stderr else "")
+                    raise RuntimeError(f"rendering the world map failed: {last}.{hint}")
+        return texture
+
     def check_setting(self, setting: str | None) -> dict:
         """Load the whole layered ruleset with the real library and report what it says."""
         problems: list[str] = []
@@ -516,7 +589,8 @@ class Handler(BaseHTTPRequestHandler):
             if url.path == "/api/meta":
                 self._json({"root": str(s.root), "settings": s.settings(), "validation": s.validation_available(),
                             "auto_stop": self.lifetime.enabled,
-                            "kinds": [{"kind": k, **v, "has_schema": s.schema(k) is not None} for k, v in KINDS.items()]})
+                            "kinds": [{"kind": k, **v, "has_schema": s.schema(k) is not None} for k, v in KINDS.items()],
+                            "tree": TREE})
             elif url.path == "/api/catalog":
                 self._json({"catalog": s.catalog(q.get("setting") or None),
                             "removed": s.removals(q.get("setting") or None)})
@@ -527,6 +601,10 @@ class Handler(BaseHTTPRequestHandler):
                 self._json({"schema": s.schema(q["kind"])})
             elif url.path == "/api/check":
                 self._json(s.check_setting(q.get("setting") or None))
+            elif url.path == "/api/world/texture":
+                self._send(HTTPStatus.OK, s.world_texture(q.get("setting") or None).read_bytes(), "image/png")
+            elif url.path == "/api/world/regions":
+                self._send(HTTPStatus.OK, s.world_texture(q.get("setting") or None, "regions").read_bytes(), "image/png")
             else:
                 self._json({"error": "not found"}, HTTPStatus.NOT_FOUND)
         self._guard(run)

@@ -27,7 +27,7 @@ button.primary:disabled { opacity: .5; cursor: default; }
 button.danger { color: var(--bad); }
 button.small { padding: 1px 7px; font-size: 12px; }
 button.link { border: none; background: none; color: var(--accent); padding: 0 4px; }
-main { flex: 1; display: grid; grid-template-columns: 190px 320px 1fr; min-height: 0; }
+main { flex: 1; display: grid; grid-template-columns: 230px 320px 1fr; min-height: 0; }
 nav, #list, #editor { overflow: auto; min-height: 0; }
 nav { border-right: 1px solid var(--line); padding: 8px 0; background: var(--panel); }
 nav a { display: flex; justify-content: space-between; padding: 6px 14px; color: inherit; text-decoration: none; cursor: pointer; }
@@ -106,6 +106,15 @@ dialog ul { padding-left: 18px; max-height: 50vh; overflow: auto; }
 .reader .muted, .muted { color: var(--muted); font-weight: 400; }
 .reader a.ref { color: var(--accent); cursor: pointer; text-decoration: underline dotted; }
 .reader pre.formula { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; }
+nav a .label { display: flex; align-items: center; gap: 4px; }
+nav .twisty { width: 14px; display: inline-block; color: var(--muted); font-size: 11px; cursor: pointer; }
+nav .twisty.leaf { cursor: default; }
+.kindhead { padding: 10px 10px 2px; font-weight: 650; color: var(--accent); border-top: 1px solid var(--line); }
+.row.intro .name { color: var(--accent); }
+.row.intro.add { opacity: .75; font-style: italic; }
+.reader .toc h4 { margin: 10px 0 2px; font-size: 14px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.reader .toc ul { margin: 0; padding-left: 20px; }
+.reader .stat.wide { grid-column: 1 / -1; }
 nav .section { padding: 12px 14px 4px; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
 .md-tools { display: flex; justify-content: flex-end; margin-top: -2px; }
 .md-preview { border: 1px dashed var(--line); border-radius: 6px; padding: 4px 12px; background: #fff; margin-top: 4px; }
@@ -113,6 +122,15 @@ nav .section { padding: 12px 14px 4px; font-size: 11px; text-transform: uppercas
 #stopped { display: none; position: fixed; inset: 0; background: rgba(246,243,236,.94); z-index: 10; align-items: center; justify-content: center; text-align: center; font-size: 16px; }
 #stopped.on { display: flex; }
 .mono { font-family: ui-monospace, monospace; font-size: 12px; }
+.globe { position: relative; margin: 8px 0 16px; background: radial-gradient(circle at 50% 45%, #1d2433 0%, #0b0e15 75%); border-radius: 10px; overflow: hidden; }
+.globe canvas { display: block; width: 100%; height: 420px; cursor: grab; touch-action: none; }
+.globe canvas.dragging { cursor: grabbing; }
+.globe .glabel { position: absolute; left: 12px; bottom: 8px; font-size: 12px; color: #c9c2b6; pointer-events: none; }
+.globe .gmsg { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 20px; text-align: center; color: #e8e2d6; font-size: 14px; }
+.globe .gmsg.bad { color: #ffb4a8; }
+.globe .gbtn { position: absolute; right: 10px; top: 10px; background: rgba(20,24,34,.8); color: #e8e2d6; border-color: #3a4256; }
+.globe .gbtn.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.globe .gbtn:disabled { opacity: .6; cursor: default; }
 </style>
 </head>
 <body>
@@ -167,7 +185,7 @@ async function api(path, body) {
 }
 
 const S = {
-  meta: null, setting: localStorage.getItem("hb.setting") || "", kind: localStorage.getItem("hb.kind") || "spells",
+  meta: null, setting: localStorage.getItem("hb.setting") || "", node: localStorage.getItem("hb.node") || "spells", open: JSON.parse(localStorage.getItem("hb.open") || "{}"),
   catalog: {}, removed: {}, schemas: {}, cur: null, view: localStorage.getItem("hb.view") || "read", search: "",
 };
 // cur = {kind, layer: "core"|"setting", file, index, data, original, dirty, row}
@@ -186,7 +204,7 @@ async function init() {
     await reload(); renderEditor();
   };
   $("#validation").textContent = S.meta.validation ? "✓ schema validation on" : "⚠ schema validation off (pip install jsonschema referencing)";
-  if (!S.meta.kinds.some(k => k.kind === S.kind)) S.kind = "spells";
+  if (!nodeByKey(S.node)) S.node = "spells";
   $("#search").oninput = e => { S.search = e.target.value.toLowerCase(); renderRows(); };
   $("#newBtn").onclick = newEntry;
   $("#checkBtn").onclick = checkAll;
@@ -209,17 +227,50 @@ async function schemaFor(kind) {
   return S.schemas[kind];
 }
 
-// ------------------------------------------------------------------------------------------- lists
+// ------------------------------------------------------------------------------------------- tree + lists
+function allNodes() {
+  const out = [];
+  const walk = (n, parents) => { out.push({node: n, parents}); n.children.forEach(c => walk(c, [...parents, n])); };
+  S.meta.tree.forEach(sec => sec.nodes.forEach(n => walk(n, [])));
+  return out;
+}
+const nodeByKey = key => (allNodes().find(x => x.node.key === key) || {}).node;
+const nodeForKind = kind => (allNodes().find(x => x.node.kind === kind) || {}).node;
+const parentsOf = key => (allNodes().find(x => x.node.key === key) || {parents: []}).parents;
+function descendantKinds(n) {
+  const out = [];
+  const walk = x => { if (x.kind) out.push(x.kind); x.children.forEach(walk); };
+  walk(n); return out;
+}
+// The kinds a node lists: its own kind, or for a pure category (World, History) every kind below it.
+const listedKinds = n => n.kind ? [n.kind] : descendantKinds(n);
+const visible = kind => (S.catalog[kind] || []).filter(r => !r.removed);
+const introRows = key => (S.catalog.intros || []).filter(r => r.id === key);
+
+function selectNode(key, {expand = true} = {}) {
+  S.node = key; localStorage.setItem("hb.node", key);
+  if (expand) for (const p of parentsOf(key)) S.open[p.key] = true;
+  localStorage.setItem("hb.open", JSON.stringify(S.open));
+  renderKinds(); renderRows();
+}
+
 function renderKinds() {
   const nav = $("#kinds"); nav.replaceChildren();
-  let section = null;
-  for (const k of S.meta.kinds) {
-    if (k.section !== section) { section = k.section; nav.append(h("div", {class: "section"}, section)); }
-    const rows = S.catalog[k.kind] || [];
-    nav.append(h("a", {class: k.kind === S.kind ? "active" : "", onclick: () => {
-      if (!confirmLeave()) return;
-      S.kind = k.kind; localStorage.setItem("hb.kind", S.kind); renderKinds(); renderRows();
-    }}, h("span", {}, k.label), h("span", {class: "count"}, rows.filter(r => !r.removed).length)));
+  const item = (n, depth) => {
+    const has = n.children.length > 0, open = !!S.open[n.key];
+    const count = listedKinds(n).reduce((a, k) => a + visible(k).length, 0);
+    const twisty = h("span", {class: "twisty" + (has ? "" : " leaf"), onclick: e => {
+      e.stopPropagation(); if (!has) return;
+      S.open[n.key] = !open; localStorage.setItem("hb.open", JSON.stringify(S.open)); renderKinds();
+    }}, has ? (open ? "▾" : "▸") : "");
+    nav.append(h("a", {class: n.key === S.node ? "active" : "", style: `padding-left:${8 + depth * 16}px`,
+      onclick: () => { if (confirmLeave()) selectNode(n.key, {expand: false}); }},
+      h("span", {class: "label"}, twisty, n.label), h("span", {class: "count"}, count || "")));
+    if (has && open) n.children.forEach(c => item(c, depth + 1));
+  };
+  for (const sec of S.meta.tree) {
+    nav.append(h("div", {class: "section"}, sec.section));
+    sec.nodes.forEach(n => item(n, 0));
   }
 }
 
@@ -228,22 +279,44 @@ function matches(r) {
   return [r.name, r.id, r.summary, r.group].join(" ").toLowerCase().includes(S.search);
 }
 
+function groupLabel(g) {
+  if (g === "—") return g;
+  const r = rowById(g);
+  return r ? r.name : human(g);
+}
+
+function rowEl(r) {
+  const active = S.cur && S.cur.file === r.file && S.cur.index === r.index;
+  return h("div", {class: "row" + (active ? " active" : "") + (r.removed ? " removed" : "") + (r.kind === "intros" ? " intro" : ""), onclick: () => openRow(r)},
+    h("div", {class: "name"}, r.kind === "intros" ? "📜 " : "", r.name || r.id, badges(r)),
+    h("div", {class: "sub"}, r.error ? "⚠ " + r.error : (r.kind === "intros" ? "Introduction" + (r.summary ? " · " + r.summary : "") : (r.summary || r.id))));
+}
+
 function renderRows() {
   const box = $("#rows"); box.replaceChildren();
-  const rows = (S.catalog[S.kind] || []).filter(matches);
-  const groups = {};
-  for (const r of rows) (groups[r.group || "—"] ||= []).push(r);
-  const names = Object.keys(groups).sort();
-  if (!rows.length) box.append(h("div", {class: "empty"}, S.search ? "Nothing matches." : "No entries yet. Use + New."));
-  for (const g of names) {
-    if (names.length > 1) box.append(h("div", {class: "group"}, g));
-    for (const r of groups[g].sort((a, b) => ((a.order ?? 1e9) - (b.order ?? 1e9)) || String(a.name).localeCompare(String(b.name)))) {
-      const active = S.cur && S.cur.file === r.file && S.cur.index === r.index;
-      box.append(h("div", {class: "row" + (active ? " active" : "") + (r.removed ? " removed" : ""), onclick: () => openRow(r)},
-        h("div", {class: "name"}, r.name || r.id, badges(r)),
-        h("div", {class: "sub"}, r.error ? "⚠ " + r.error : (r.summary || r.id))));
+  const n = nodeByKey(S.node);
+  if (!n) return;
+  // the category's introduction first
+  const intros = introRows(n.key).filter(matches);
+  intros.forEach(r => box.append(rowEl(r)));
+  if (!introRows(n.key).length && !S.search)
+    box.append(h("div", {class: "row intro add", onclick: () => newIntro(n)},
+      h("div", {class: "name"}, "📜 Write an introduction"), h("div", {class: "sub"}, `An overview of ${n.label.toLowerCase()} for readers`)));
+  const kinds = listedKinds(n);
+  let total = 0;
+  for (const kind of kinds) {
+    const rows = (S.catalog[kind] || []).filter(matches);
+    total += rows.length;
+    if (kinds.length > 1 && rows.length) box.append(h("div", {class: "kindhead"}, label(kind)));
+    const groups = {};
+    for (const r of rows) (groups[r.group || "—"] ||= []).push(r);
+    const names = Object.keys(groups).sort((a, b) => a === "—" ? 1 : b === "—" ? -1 : groupLabel(a).localeCompare(groupLabel(b)));
+    for (const g of names) {
+      if (names.length > 1) box.append(h("div", {class: "group"}, groupLabel(g)));
+      groups[g].sort((a, b) => ((a.order ?? 1e9) - (b.order ?? 1e9)) || String(a.name).localeCompare(String(b.name))).forEach(r => box.append(rowEl(r)));
     }
   }
+  if (!total && kinds.length) box.append(h("div", {class: "empty"}, S.search ? "Nothing matches." : "No entries yet. Use + New."));
 }
 
 function badges(r) {
@@ -262,6 +335,8 @@ function buildDatalists() {
     abilities: ids("abilities"), skills: ids("skills"), items: ids("items"), species: ids("species"),
     techniques: ids("techniques"), conditions: ids("conditions"), creatures: ids("creatures"), spells: ids("spells"),
     deities: ids("deities"), pantheons: ids("pantheons"), species_groups: ids("species_groups"),
+    eras: ids("eras"), nations: ids("nations"), regions: ids("regions"), places: ids("places"),
+    deities_pantheons: [...ids("deities"), ...ids("pantheons")],
     everything: Object.values(S.catalog).flat().filter(r => !r.removed && r.kind !== "calendar").map(r => r.id),
     schools: ids("skills").filter(s => s.startsWith("magic.")).map(s => s.slice(6)),
   };
@@ -280,6 +355,9 @@ async function openRow(r) {
   const q = `/api/entry?file=${encodeURIComponent(r.file)}&index=${r.index === null ? "" : r.index}`;
   const {data} = await api(q);
   S.cur = {kind: r.kind, layer: r.layer, file: r.file, index: r.index, data, original: JSON.stringify(data), dirty: false, row: r};
+  const here = nodeByKey(S.node);
+  const target = r.kind === "intros" ? nodeByKey(r.id) : nodeForKind(r.kind);
+  if (target && !(here && (r.kind === "intros" ? here.key === r.id : listedKinds(here).includes(r.kind)))) { S.search = ""; $("#search").value = ""; selectNode(target.key); }
   await renderEditor(); renderRows();
 }
 
@@ -301,7 +379,10 @@ function skeleton(schema, root) {
 
 async function newEntry() {
   if (!confirmLeave()) return;
-  const kind = S.kind;
+  const n = nodeByKey(S.node);
+  const kinds = listedKinds(n);
+  const kind = kinds.length === 1 ? kinds[0] : await ask(`New entry in ${n.label}`, "What kind of entry?", kinds.map(k => [k, label(k)]));
+  if (!kind) return;
   if (kind === "calendar") {
     if (!S.setting) return alert("A calendar belongs to a setting: pick one at the top first.");
     if ((S.catalog.calendar || []).length) return alert(`${S.setting} already has a calendar.`);
@@ -312,11 +393,25 @@ async function newEntry() {
   if (!where) return;
   const data = schema ? skeleton(schema, schema) : {id: "", name: ""};
   // handy defaults: every ability at 10 for a new creature
+  // a child entry made from a filtered parent group points to it already
+  const parentField = {species: "group", deities: "pantheon", regions: "nation", places: "region", events: "era"}[kind];
+  if (parentField && S.cur && S.cur.data && S.cur.kind === {group: "species_groups", pantheon: "pantheons", nation: "nations", region: "regions", era: "eras"}[parentField])
+    data[parentField] = S.cur.data.id;
   if (data.abilities && typeof data.abilities === "object" && !Object.keys(data.abilities).length)
     for (const a of (S.catalog.abilities || []).filter(r => !r.removed)) data.abilities[a.id] = 10;
   if (S.view === "read") S.view = "form";
   S.cur = {kind, layer: where, file: null, index: null, data, original: null, dirty: true,
     row: kind === "calendar" ? {name: `${S.setting} calendar`} : null};
+  await renderEditor(); renderRows();
+}
+
+async function newIntro(n) {
+  if (!confirmLeave()) return;
+  const where = S.setting ? await ask(`Introduction to ${n.label}`, "Where should it live?",
+    [["setting", `Only in ${S.setting}`], ["core", "Core (every setting)"]]) : "core";
+  if (!where) return;
+  if (S.view === "read") S.view = "form";
+  S.cur = {kind: "intros", layer: where, file: null, index: null, data: {id: n.key, name: n.label}, original: null, dirty: true, row: null};
   await renderEditor(); renderRows();
 }
 
@@ -570,6 +665,15 @@ function datalistFor(key, path) {
   if (key === "technique") return "dl-techniques";
   if (key === "condition") return "dl-conditions";
   if (key === "pantheon") return "dl-pantheons";
+  if (key === "era") return "dl-eras";
+  if (key === "nation") return "dl-nations";
+  if (key === "region") return "dl-regions";
+  if (key === "capital") return "dl-places";
+  if (inside("religion")) return "dl-deities_pantheons";
+  if (inside("species") && S.cur && S.cur.kind === "nations") return "dl-species";
+  if (inside("places")) return "dl-places";
+  if (inside("people")) return "dl-creatures";
+  if (inside("participants")) return "dl-everything";
   if (key === "group" && S.cur && S.cur.kind === "species") return "dl-species_groups";
   if (inside("members")) return "dl-deities";
   if (inside("related")) return "dl-everything";
@@ -816,7 +920,8 @@ const refs = (ids, kind) => (ids || []).flatMap((id, i) => i ? [", ", ref(id, ki
 function mdBlock(text) { const d = h("div", {class: "prose"}); d.innerHTML = markdown(text ?? ""); return d; }
 function stat(label, value) {
   if (isEmpty(value) || value === false) return null;
-  return h("div", {class: "stat"}, h("div", {class: "k"}, label), h("div", {class: "v"}, value === true ? "yes" : typeof value === "string" ? cap1(value) : value));
+  const wide = Array.isArray(value) || (typeof value === "string" && value.length > 40);
+  return h("div", {class: "stat" + (wide ? " wide" : "")}, h("div", {class: "k"}, label), h("div", {class: "v"}, value === true ? "yes" : typeof value === "string" ? cap1(value) : value));
 }
 function stats(...rows) { rows = rows.flat().filter(Boolean); return rows.length ? h("div", {class: "stats"}, rows) : null; }
 function sec(title, content, cls = "") {
@@ -937,18 +1042,69 @@ const READERS = {
   },
   pantheons(d) {
     return {sub: "Pantheon", used: ["members", "description"],
-      blocks: [stats(stat("Members", (d.members || []).length ? refs(d.members, "deities") : null)), sec("Description", d.description)]};
+      blocks: [stats(stat("Members", (() => { const ids = [...new Set([...(d.members || []), ...visible("deities").filter(r => r.group === d.id).map(r => r.id)])];
+        return ids.length ? refs(ids, "deities") : null; })())), sec("Description", d.description)]};
   },
   eras(d) {
     const when = w => w ? (w.text || (w.years_ago !== undefined ? `~${w.years_ago} years ago` : "")) : "";
     return {sub: `${cap1(when(d.start) || "?")} → ${d.end ? when(d.end) : "today"}`, used: ["order", "start", "end", "description", "events"],
       blocks: [sec(null, d.description),
+        stats(stat("Events", visible("events").filter(r => r.group === d.id).flatMap((r, i) => [i ? ", " : "", ref(r.id, "events")]))),
         sec("Events", (d.events || []).length ? h("dl", {class: "traits"}, d.events.flatMap(e => [h("dt", {}, e.name, e.when ? h("span", {class: "muted"}, ` · ${e.when}`) : null), h("dd", {}, mdBlock(e.text || ""))])) : null)]};
   },
-  articles(d) {
-    return {sub: d.category ? cap1(d.category) : "Article", used: ["category", "body", "sections", "tags", "related"],
-      blocks: [sec(null, d.body), ...(d.sections || []).map(s => sec(s.heading, s.text)),
-        stats(stat("Related", (d.related || []).length ? refs(d.related) : null), stat("Tags", (d.tags || []).join(", ")))]};
+  intros(d) {
+    const n = nodeByKey(d.id);
+    const kinds = n ? listedKinds(n) : [];
+    const contents = kinds.map(k => visible(k).length ? h("div", {class: "toc"}, h("h4", {}, label(k)),
+      h("ul", {}, visible(k).sort((a, b) => ((a.order ?? 1e9) - (b.order ?? 1e9)) || a.name.localeCompare(b.name))
+        .map(r => h("li", {}, ref(r.id, k), r.summary ? h("span", {class: "muted"}, ` — ${r.summary}`) : null)))) : null).filter(Boolean);
+    const sub = n ? (n.children.length ? ["Introduction · ", ...n.children.flatMap((c, i) => [i ? ", " : "", h("a", {class: "ref", onclick: () => selectNode(c.key)}, c.label)])] : "Introduction") : `Introduction to "${d.id}"`;
+    return {sub, used: ["body", "sections", "related"],
+      blocks: [d.id === "world" ? globeBlock() : null, sec(null, d.body), ...(d.sections || []).map(x => sec(x.heading, x.text)),
+        contents.length ? sec(n && !n.kind ? `In ${n.label.toLowerCase()}` : "Entries", h("div", {}, contents)) : null,
+        stats(stat("See also", (d.related || []).length ? refs(d.related) : null), stat("Tags", (d.tags || []).join(", ")))]};
+  },
+  events(d) {
+    return {sub: [cap1(human(d.kind)), d.era ? " · " : "", d.era ? ref(d.era, "eras") : null, d.is_legend ? " · legend" : ""],
+      used: ["kind", "era", "when", "years_ago", "duration", "participants", "places", "description", "consequences", "is_legend", "stories", "related"],
+      blocks: [stats(stat("When", d.when || (d.years_ago !== undefined ? `~${d.years_ago} years ago` : null)), stat("Duration", d.duration),
+          stat("Participants", (d.participants || []).length ? refs(d.participants) : null), stat("Where", (d.places || []).length ? refs(d.places) : null)),
+        sec("What happened", d.description), sec("Consequences", d.consequences),
+        ...(d.stories || []).map(x => sec(x.title, h("div", {}, x.when ? h("p", {class: "muted"}, x.when) : null, h("blockquote", {}, mdBlock(x.text))))),
+        stats(stat("See also", (d.related || []).length ? refs(d.related) : null))]};
+  },
+  nations(d) {
+    const regions = visible("regions").filter(r => r.group === d.id);
+    return {sub: cap1(human(d.kind)), used: ["kind", "capital", "government", "ruler", "population", "species", "religion", "languages", "founded", "fallen",
+        "description", "history", "culture", "economy", "military", "relations", "related"],
+      blocks: [stats(stat("Capital", d.capital ? ref(d.capital, "places") : null), stat("Government", d.government), stat("Ruler", d.ruler),
+          stat("Population", d.population), stat("Species", (d.species || []).length ? refs(d.species, "species") : null),
+          stat("Religion", (d.religion || []).length ? refs(d.religion) : null), stat("Languages", (d.languages || []).join(", ")),
+          stat("Founded", d.founded), stat("Fallen", d.fallen)),
+        sec(null, d.description), sec("History", d.history), sec("Culture", d.culture), sec("Economy", d.economy),
+        sec("Military", d.military), sec("Relations", d.relations),
+        stats(stat("Regions", regions.length ? regions.flatMap((r, i) => [i ? ", " : "", ref(r.id, "regions")]) : null),
+          stat("See also", (d.related || []).length ? refs(d.related) : null))]};
+  },
+  regions(d) {
+    const places = visible("places").filter(r => r.group === d.id);
+    return {sub: [cap1(d.terrain || "Region"), d.nation ? " · " : "", d.nation ? ref(d.nation, "nations") : null],
+      used: ["nation", "terrain", "climate", "description", "features", "inhabitants", "dangers", "resources", "related"],
+      blocks: [stats(stat("Climate", d.climate)), sec(null, d.description),
+        sec("Notable features", (d.features || []).length ? h("dl", {class: "traits"}, d.features.flatMap(f => [h("dt", {}, f.name), h("dd", {}, mdBlock(f.text || ""))])) : null),
+        sec("Inhabitants", d.inhabitants), sec("Dangers", d.dangers), sec("Resources", d.resources),
+        stats(stat("Places", places.length ? places.flatMap((r, i) => [i ? ", " : "", ref(r.id, "places")]) : null),
+          stat("See also", (d.related || []).length ? refs(d.related) : null))]};
+  },
+  places(d) {
+    const region = rowById(d.region, "regions");
+    return {sub: [cap1(human(d.kind)), d.region ? " · " : "", d.region ? ref(d.region, "regions") : null],
+      used: ["kind", "region", "population", "ruler", "description", "history", "points_of_interest", "people", "rumors", "related"],
+      blocks: [stats(stat("Population", d.population), stat("Ruler", d.ruler),
+          stat("People", (d.people || []).length ? refs(d.people, "creatures") : null)),
+        sec(null, d.description), sec("History", d.history),
+        sec("Points of interest", (d.points_of_interest || []).length ? h("dl", {class: "traits"}, d.points_of_interest.flatMap(f => [h("dt", {}, f.name), h("dd", {}, mdBlock(f.text || ""))])) : null),
+        sec("Rumors", d.rumors), stats(stat("See also", (d.related || []).length ? refs(d.related) : null))]};
   },
   species_groups(d) {
     return {sub: "Species group", used: ["origin", "height", "build", "habitat", "description"],
@@ -977,6 +1133,138 @@ const READERS = {
         sec("Open question", d.open_question, "gm")]};
   },
 };
+
+// ------------------------------------------------------------------------------------------- world globe
+// A textured sphere in plain WebGL: no library, nothing to download. The texture is the saved world's
+// altitude map (equirectangular, north up), rendered by mcp_servers/fantasy_maps/texture.py.
+// Sphere coordinates match WorldManager.coordinates_to_point: x = cos(lat)·sin(lon), y = sin(lat), z = cos(lat)·cos(lon).
+function globeBlock() {
+  const canvas = h("canvas");
+  const msg = h("div", {class: "gmsg"}, "Rendering the world map… (the first time takes a few seconds)");
+  const regBtn = h("button", {class: "gbtn", title: "Show or hide the region borders"}, "Regions");
+  const box = h("div", {class: "globe"}, canvas, msg, regBtn, h("div", {class: "glabel"}, "Drag to rotate · scroll to zoom · double-click to reset"));
+  const fail = text => { msg.className = "gmsg bad"; msg.textContent = text; };
+  const gl = canvas.getContext("webgl", {antialias: true});
+  if (!gl) { fail("This browser can't show 3D graphics (WebGL is off)."); return box; }
+
+  const shader = (type, src) => { const sh = gl.createShader(type); gl.shaderSource(sh, src); gl.compileShader(sh); return sh; };
+  const prog = gl.createProgram();
+  gl.attachShader(prog, shader(gl.VERTEX_SHADER, `
+    attribute vec3 aPos; attribute vec2 aUv; uniform mat4 uModel; uniform mat4 uProj; uniform float uDist; varying vec2 vUv; varying vec3 vNormal;
+    void main() { vUv = aUv; vNormal = mat3(uModel) * aPos; gl_Position = uProj * (uModel * vec4(aPos, 1.0) - vec4(0.0, 0.0, uDist, 0.0)); }`));
+  gl.attachShader(prog, shader(gl.FRAGMENT_SHADER, `
+    precision mediump float; uniform sampler2D uTex; uniform sampler2D uReg; uniform float uShow; varying vec2 vUv; varying vec3 vNormal;
+    void main() { float l = 0.35 + 0.65 * max(dot(normalize(vNormal), normalize(vec3(-0.4, 0.5, 1.0))), 0.0);
+                  vec4 r = texture2D(uReg, vUv);
+                  gl_FragColor = vec4(mix(texture2D(uTex, vUv).rgb, r.rgb, r.a * uShow) * l, 1.0); }`));
+  gl.linkProgram(prog);
+  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) { fail("Couldn't set up the 3D view: " + gl.getProgramInfoLog(prog)); return box; }
+
+  // UV sphere: lat from +90° (v = 0, top row of the texture) to -90°, lon from -180° (u = 0) to +180°
+  const LAT = 64, LON = 128, pos = [], uv = [], idx = [];
+  for (let i = 0; i <= LAT; i++) {
+    const lat = Math.PI / 2 - Math.PI * i / LAT;
+    for (let j = 0; j <= LON; j++) {
+      const lon = -Math.PI + 2 * Math.PI * j / LON;
+      pos.push(Math.cos(lat) * Math.sin(lon), Math.sin(lat), Math.cos(lat) * Math.cos(lon));
+      uv.push(j / LON, i / LAT);
+    }
+  }
+  for (let i = 0; i < LAT; i++) for (let j = 0; j < LON; j++) {
+    const a = i * (LON + 1) + j, b = a + LON + 1;
+    idx.push(a, b, a + 1, a + 1, b, b + 1);
+  }
+  const buffer = (target, data, attr, size) => {
+    const buf = gl.createBuffer(); gl.bindBuffer(target, buf); gl.bufferData(target, data, gl.STATIC_DRAW);
+    if (attr) { const loc = gl.getAttribLocation(prog, attr); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, size, gl.FLOAT, false, 0, 0); }
+  };
+  gl.useProgram(prog);
+  buffer(gl.ARRAY_BUFFER, new Float32Array(pos), "aPos", 3);
+  buffer(gl.ARRAY_BUFFER, new Float32Array(uv), "aUv", 2);
+  buffer(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(idx));
+  gl.enable(gl.DEPTH_TEST); gl.enable(gl.CULL_FACE);   // triangles above are counter-clockwise seen from outside
+
+  // view state: yaw turns around the poles, pitch tilts them; the globe slowly spins until it is touched
+  const START = {yaw: 0, pitch: 0.35, dist: 3.2};
+  let {yaw, pitch, dist} = START, spin = true, drag = null, ready = false;
+  canvas.addEventListener("pointerdown", e => { drag = {x: e.clientX, y: e.clientY}; spin = false; canvas.setPointerCapture(e.pointerId); canvas.classList.add("dragging"); });
+  canvas.addEventListener("pointermove", e => {
+    if (!drag) return;
+    const k = 2.2 / canvas.clientHeight / Math.max(1, 3.2 / dist);
+    yaw += (e.clientX - drag.x) * k;
+    pitch = Math.max(-1.5, Math.min(1.5, pitch + (e.clientY - drag.y) * k));
+    drag = {x: e.clientX, y: e.clientY};
+  });
+  const endDrag = () => { drag = null; canvas.classList.remove("dragging"); };
+  canvas.addEventListener("pointerup", endDrag); canvas.addEventListener("pointercancel", endDrag);
+  canvas.addEventListener("wheel", e => { e.preventDefault(); dist = Math.max(1.35, Math.min(8, dist * Math.exp(e.deltaY * 0.001))); }, {passive: false});
+  canvas.addEventListener("dblclick", () => { ({yaw, pitch, dist} = START); spin = true; });
+
+  gl.uniform1i(gl.getUniformLocation(prog, "uTex"), 0);
+  gl.uniform1i(gl.getUniformLocation(prog, "uReg"), 1);
+  const uShow = gl.getUniformLocation(prog, "uShow");
+  const makeTexture = (unit, img, format) => {
+    gl.activeTexture(gl.TEXTURE0 + unit);
+    const tex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, format, format, gl.UNSIGNED_BYTE, img);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  };
+  // until the overlay is loaded, unit 1 holds one transparent pixel
+  gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+  const fetchImage = async path => {
+    const res = await fetch(path + "?setting=" + encodeURIComponent(S.setting), {cache: "no-store"});
+    if (!res.ok) { let t = res.statusText; try { t = (await res.json()).error || t; } catch (_) {} throw new Error(t); }
+    return createImageBitmap(await res.blob(), {premultiplyAlpha: "none"});
+  };
+  let showRegions = localStorage.getItem("hb.globeRegions") === "1", regionsLoaded = false;
+  const setRegions = async on => {
+    showRegions = on; localStorage.setItem("hb.globeRegions", on ? "1" : "0");
+    regBtn.classList.toggle("on", on);
+    if (!on || regionsLoaded) return;
+    regBtn.disabled = true; regBtn.textContent = "Regions…";
+    try { makeTexture(1, await fetchImage("/api/world/regions"), gl.RGBA); regionsLoaded = true; regBtn.textContent = "Regions"; }
+    catch (e) { showRegions = false; regBtn.classList.remove("on"); regBtn.textContent = "No regions"; regBtn.title = e.message; }
+    finally { regBtn.disabled = false; }
+  };
+  regBtn.addEventListener("click", () => setRegions(!showRegions));
+  const uModel = gl.getUniformLocation(prog, "uModel"), uProj = gl.getUniformLocation(prog, "uProj"), uDist = gl.getUniformLocation(prog, "uDist");
+  let last = performance.now();
+  const frame = now => {
+    if (!canvas.isConnected) return;            // the reader was re-rendered: stop
+    requestAnimationFrame(frame);
+    if (spin) yaw += (now - last) * 0.00008;
+    last = now;
+    if (!ready) return;
+    const w = canvas.clientWidth * devicePixelRatio | 0, hh = canvas.clientHeight * devicePixelRatio | 0;
+    if (canvas.width !== w || canvas.height !== hh) { canvas.width = w; canvas.height = hh; }
+    gl.viewport(0, 0, w, hh);
+    gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    // model = rotX(pitch) · rotY(yaw), column-major
+    const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
+    gl.uniformMatrix4fv(uModel, false, [cy, sp * sy, -cp * sy, 0, 0, cp, sp, 0, sy, -sp * cy, cp * cy, 0, 0, 0, 0, 1]);
+    // camera on the +z axis at distance dist, perspective with a 40° field of view
+    const f = 1 / Math.tan(20 * Math.PI / 180), n = 0.05, fa = 20;
+    gl.uniformMatrix4fv(uProj, false, [f * hh / w, 0, 0, 0, 0, f, 0, 0, 0, 0, (fa + n) / (n - fa), -1, 0, 0, 2 * fa * n / (n - fa), 0]);
+    gl.uniform1f(uDist, dist);
+    gl.uniform1f(uShow, showRegions && regionsLoaded ? 1 : 0);
+    gl.drawElements(gl.TRIANGLES, idx.length, gl.UNSIGNED_SHORT, 0);
+  };
+  requestAnimationFrame(frame);
+
+  (async () => {
+    try {
+      makeTexture(0, await fetchImage("/api/world/texture"), gl.RGB);
+      ready = true; msg.remove();
+      if (showRegions) setRegions(true);
+    } catch (e) { fail("Couldn't show the world map: " + e.message); }
+  })();
+  return box;
+}
 
 function renderRead(body, schema) {
   const c = S.cur, d = c.data || {};

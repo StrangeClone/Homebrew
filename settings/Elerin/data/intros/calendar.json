@@ -1,0 +1,63 @@
+{
+  "id": "calendar",
+  "name": "The calendar of Elerin",
+  "summary": "359-day year, 6-day week named after the four moons, 12 months named after the chants of the legend of Rupni.",
+  "body": "The year on Elerin is 359 days long. The calendar has been defined at the beginning of the second era by the astronomers of Fisnap Empire, and adopted shortly after by the whole planet. The week is 6 days long: the Day of Void is the first day of the week, and is often associated to superstitions considering it an unlucky day; the Day of Wolf is the second, taking its name from the first moon of Elerin, dedicated to the Ancient Wolf; the Day of Hawk is the third, taking its name from the second moon of Elerin, dedicated to the Ancient Hawk; the Day of Snake is the fourth and sacred to most reptilian cultures, taking its name from the third moon of Elerin and dedicated to the Ancient Snake; the Day of Bull is the fifth, taking its name from the fourth moon of Elerin and dedicated to the Ancient Bull; the Day of Sun is the sixth and sacred to all the cultures revering Lords of the Upper Planes as gods;",
+  "sections": [
+    {
+      "heading": "The legend of Rupni",
+      "text": "The calendar has 12 months, taking their names from the chants of an ancient legend of the Fisnap Empire, about the wizard Rupni:"
+    },
+    {
+      "heading": "1. Midnight",
+      "text": "It is told that Rupni had a only daughter, Misni, from his wife, who died giving birth. One day, his daughter fell ill with a fever. After various weeks, regardless of his father attempts to save her life, her body was no longer able to defend itself, and died. It was midnight."
+    },
+    {
+      "heading": "2. Snow hand",
+      "text": "After Misni's death, Rupni casted a freezing spell on her corpse to stop her from decaying, and started doing researches to find a magic that could bring her back to life. After years of work, he found texts, taken from the ruins of a Nakan city, containing powerful alterations, and from them he was able to develop a procedure to bring his daughter back to life."
+    },
+    {
+      "heading": "3. Melting Ice (first month of spring)",
+      "text": "Rupni removed the freezing spell from the corpse, and immediately started the procedure. After days of restless work, he was able to make her heart beat again."
+    },
+    {
+      "heading": "4. Sunrise",
+      "text": "Rupni had been able to bring Misni back to life, but she was in a comatose state. He patiently continued to cure her, with the ancient knowledge he had acquired, and she slowly improved. On the Surnise of a spring day, she opened her eyes again, for the first time in years."
+    },
+    {
+      "heading": "5. Reborn",
+      "text": "Misni rapidly improved and soon she was able to walk and run. Rupni's joy was limitless at seeing her daughter alive again."
+    },
+    {
+      "heading": "6. Shining Sky (first month of summer)",
+      "text": "In a sunny day, one that has been remembered for having a wonderfully clear blue sky, Misni met a young man, and the two fell in love. Rupni blessed their union."
+    },
+    {
+      "heading": "7. Noon",
+      "text": "Misni and her loved one married on an elegant terrace on a mountain citadel of the Fisnap empire, at noon, in a summer day."
+    },
+    {
+      "heading": "8. Warm Hug",
+      "text": "One day, Rupni visited Misni, and the two talked about how he was able to bring her back to life, years before. Her husband, that knew the story only in part, listened with great interest. After the visit, while Rupni was leaving, father and daughter hug each other. Few seconds after that, Misni fell on the ground, losing consciousness."
+    },
+    {
+      "heading": "9. Falling (first month of autumn)",
+      "text": "Rupni immediately tended to his daughter. After a short analysis, he noticed with horror that her brain presented various small damages, that apparently had enlarged recently until they caused her a paralysis. He understood that the damages had probably been caused by the defreezing of her corpse or by a flaw in the procedure he used to reanimate her."
+    },
+    {
+      "heading": "10. Dawn",
+      "text": "Rupni started to research another magic to solve the situation, but Misni's husband, seeing his wife in that condition, started blaming Rupni for the situation, since his magic had involuntarily caused the damages. At dawn of an autumn day, while the two were violently arguing, Misni had an attack, and died again."
+    },
+    {
+      "heading": "11. Cold touch",
+      "text": "Rupni, crying on Misni's corpse, restarted the procedure to bring her back to life, but it didn't work. After various attempts, he gave up, and decided to freeze her again, in order to buy more time to perfect the procedure. In that moment, he felt a cold touch on his shoulder, and turning around, he saw his daughter's ghost, with the Grey Wanderer waiting for her. Misni shook her head, and the Wanderer said: \"Not even the greatest magic under the skies can stop death forever\"."
+    },
+    {
+      "heading": "12. Frozen Sigil (first month of winter)",
+      "text": "Rupni created an ice coffin with his magic, and buried Misni in a crevasse on a glacier. He then seal the crevasse under tons of ice, so that she could rest in peace, safe from time, beasts, and from his inability to accept her fate."
+    }
+  ],
+  "related": [
+    "second_era"
+  ]
+}

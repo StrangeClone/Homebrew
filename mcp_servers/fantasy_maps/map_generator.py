@@ -100,7 +100,11 @@ class WorldManager:
             os.makedirs(plugin_dir, exist_ok=True)
             plugin.save(plugin_dir)
 
-    def load(self, dir_name : str):
+    def load(self, dir_name : str, with_plugins : bool = True):
+        """
+        Loads a world saved with save_manager_state. With ```with_plugins=False``` the plugins listed in meta.json
+        are not loaded (faster, and enough when only altitudes are needed)
+        """
         with open(dir_name + '/meta.json', 'r') as f:
             meta = json.load(f)
 
@@ -131,6 +135,8 @@ class WorldManager:
         self.__compute_perlin_noise_stats()
 
         self.__plugins = []
+        if not with_plugins:
+            return
         plugins_meta = meta.get('plugins', {})
         for plugin_name, plugin_info in plugins_meta.items():
             module = importlib.import_module(plugin_info['module'])

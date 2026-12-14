@@ -7,15 +7,15 @@ from region_manager import RegionManager
 manager = WorldManager()
 
 manager.load('mcp_servers/fantasy_maps/basic')
-regions_boundary = RegionManager(manager)
-manager.add_plugin(regions_boundary)
+if manager.get_plugin('regions') is None:      # regions are cached in the world folder once built
+    manager.add_plugin(RegionManager(manager, verbose=True))
 
 height = 400
 width = height * 2
 # points, heights = manager.world_map(height, 3)
 points, heights, features = manager.height_map(WorldManager.coordinates_to_point(np.array([0, -3 * np.pi / 8])), 4000, d=10, lod=2)
 hydrography = features['hydrography']
-regions_boundary = features['regions'].astype(bool)
+regions_boundary = features['regions'] > 0
 
 # clip heights to a fixed metre-like scale for colour lookup
 M_SCALE =  5000.0

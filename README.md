@@ -42,19 +42,19 @@ The framework implements a classless, skill-driven, XP point-buy homebrew rolepl
 
 ## 🌍 2. Campaign Settings (`settings/`)
 
-Each subdirectory in `settings/` encapsulates a distinct, self-contained campaign world. Its content lives as JSON in `settings/<setting>/data/` (one folder per kind, validated by `core/schemas`) and is meant to be edited with the [data editor](tools/data_editor).
+Each subdirectory in `settings/` encapsulates a distinct, self-contained campaign world. Its content lives as JSON in `settings/<setting>/data/` (one folder per kind, validated by `core/schemas`; each category's introduction in `data/intros/`) and is meant to be edited with the [data editor](tools/data_editor).
 
 ### Featured Setting: **Elerin** (`settings/Elerin/`)
 *Inspired by Steven Erikson's "Malazan Book of the Fallen" and Eberron.*
 
-- **World Lore ([`data/articles/`](settings/Elerin/data/articles/), e.g. [`elerin_world.json`](settings/Elerin/data/articles/elerin_world.json))**: A high-magic planet where civilizations rise and collapse in regular decadal cycles due to magical cataclysms. The world is filled with magical weather, beasts, other planes, and ruins of the fallen **Nakar Empire**.
-- **The Errants & Gods ([`data/deities/`](settings/Elerin/data/deities/), [`data/pantheons/`](settings/Elerin/data/pantheons/), [`nature_of_the_gods.json`](settings/Elerin/data/articles/nature_of_the_gods.json))**: Immortal former mortals invested with divine power during the ancient War in Heaven, now roaming the world as deities, scholars, or wanderers.
+- **World Lore ([`data/intros/world.json`](settings/Elerin/data/intros/world.json))**: A high-magic planet where civilizations rise and collapse in regular decadal cycles due to magical cataclysms. The world is filled with magical weather, beasts, other planes, and ruins of the fallen **Nakar Empire**.
+- **The Errants & Gods ([`data/deities/`](settings/Elerin/data/deities/), [`data/pantheons/`](settings/Elerin/data/pantheons/), [`intros/pantheons.json`](settings/Elerin/data/intros/pantheons.json))**: Immortal former mortals invested with divine power during the ancient War in Heaven, now roaming the world as deities, scholars, or wanderers.
 - **Species Groups ([`data/species_groups/`](settings/Elerin/data/species_groups/), species in [`data/species/`](settings/Elerin/data/species/))**:
   - *Maikan*: Plains/coastal humanoids (e.g., the Kasun).
   - *Taaz*: Robust mountain-dwellers adapted to subterranean cold.
   - *Reptilian*: Scaled jungle dwellers of Shyash.
   - *Nakan*: The ancient precursor race (Nak) and bio-engineered lineages.
-- **History ([`data/eras/`](settings/Elerin/data/eras/))**: Five eras, from the Ancient Era to the present Fourth Era, with the legend behind the calendar in [`calendar_of_elerin.json`](settings/Elerin/data/articles/calendar_of_elerin.json).
+- **History ([`data/eras/`](settings/Elerin/data/eras/))**: Five eras, from the Ancient Era to the present Fourth Era (wars and legends go in `data/events/`); the legend behind the calendar is in [`intros/calendar.json`](settings/Elerin/data/intros/calendar.json).
 - **Characters ([`data/creatures/`](settings/Elerin/data/creatures/))**: Includes complete character sheets such as **Kasaa** (young Kasun wanderer and rogue).
 - **Custom Celestial Calendar ([`settings/Elerin/Elerin.calendar.json`](settings/Elerin/Elerin.calendar.json))**:
   - 359-day solar year divided into 12 months (each 30 days except *Frozen Sigil* with 29).
