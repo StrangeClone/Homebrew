@@ -12,11 +12,12 @@ from homebrew_rules.characters import normalize_sheet  # noqa: E402
 def new_campaign(id: str, setting: str, party: list[str], description: str, scenario: str,
                  seed: int | None = None, name: str = "",
                  year: int | None = None, month: int | str | None = None, day: int | None = None,
-                 hour: int = 8, minute: int = 0) -> str:
+                 hour: int = 8, minute: int = 0, goal: str = "") -> str:
     """Creates and opens a campaign: id (e.g. kasaa_solo), setting, party (creature ids; a template such as
     bandit joins as bandit#1), description (premise, tone, goal; <=600 chars), scenario (where and how the
-    party starts; <=1000 chars), optional RNG seed and start date (year, month, day, hour, minute; default:
-    day 1 of the first month of year 1, 08:00)."""
+    party starts; <=1000 chars), optional RNG seed, start date (year, month, day, hour, minute; default:
+    day 1 of the first month of year 1, 08:00) and goal (the campaign's overall aim, <=300 chars).
+    Then plan the first adventure with adventure(create)."""
     def run():
         ids = id_list(party)
         if isinstance(ids, str) or not ids:
@@ -24,7 +25,7 @@ def new_campaign(id: str, setting: str, party: list[str], description: str, scen
         date = (year, month, day)
         if any(v is not None for v in date) and None in date:
             raise InvalidAction("a start date needs year, month and day (or none of them for the default)")
-        camp = current().create(id, setting, ids, seed, name, description, scenario)
+        camp = current().create(id, setting, ids, seed, name, description, scenario, goal)
         if year is not None:
             camp.set_clock(year, month, day, hour, minute)
         state = camp.state("party")
@@ -95,5 +96,35 @@ def roll(dice: str, reason: str = "") -> str:
     return respond(lambda: current().require().roll(dice, reason))
 
 
+def adventure(action: str, id: str = "", data: str = "", result: str = "", summary: str = "",
+              consequences: str = "") -> str:
+    """Plans and closes the campaign's adventures.
+    action: list; show (id); create (data = adventure JSON, see core/schemas/adventure.schema.json: id, title,
+    premise, hook, beats [{id, text, kind}], win {primary, secondary}, lose, cast [{id, name, role, motivation,
+    secret, creature}], locations, encounters, rules, gm_notes, threads, follows); edit (id, data = JSON of the
+    fields to replace); activate (id: the adventure the next sessions play); close (id, default the active one;
+    result completed/failed/abandoned, default what the play session signalled; summary for the chronicle,
+    <=600 chars; consequences = JSON {"facts": [text or {text, tags}], "threads": [{id, text, status}],
+    "npcs": {id: {attitude, status, last_seen, notes...}}, "factions": {id: {stance, progress, of, notes}}})."""
+    def run():
+        camp = current().require()
+        act = action.strip().lower()
+        if act == "list":
+            return camp.adventure_list()
+        if act == "show":
+            adv = camp.adventure(id)
+            return {"ok": True, "summary": f"adventure {adv['id']} ({adv.get('status')})", "adventure": adv}
+        if act == "create":
+            return camp.adventure_create(data)
+        if act == "edit":
+            return camp.adventure_edit(id, data)
+        if act == "activate":
+            return camp.adventure_activate(id)
+        if act == "close":
+            return camp.adventure_close(id, result, summary, consequences or None)
+        raise InvalidAction("adventure actions: list, show, create, edit, activate, close")
+    return respond(run)
+
+
 AUTHOR_TOOLS = [new_campaign, create_creature, instantiate_template, party, award_xp, advance, learn_spell,
-                undo, validate, roll]
+                undo, validate, roll, adventure]

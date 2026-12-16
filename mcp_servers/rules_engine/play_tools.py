@@ -12,7 +12,8 @@ from homebrew_rules.lookup import lookup as rules_lookup  # noqa: E402
 
 
 def open_campaign(id: str = "") -> str:
-    """Opens a campaign by id (empty id: list the campaigns). Call this first in every session."""
+    """Opens a campaign by id (empty id: list them) and starts a session. Call this first. The result's
+    brief holds what to know: the active adventure, last session, open threads, NPCs."""
     def run():
         s = current()
         if not id.strip():
@@ -20,15 +21,18 @@ def open_campaign(id: str = "") -> str:
                     "summary": "open one with open_campaign(id)" if s.list_campaigns() else
                     "no campaigns yet (the author profile has new_campaign)"}
         camp = s.open(id)
+        camp.start_session()
         state = camp.state("party")
         out = {"ok": True, "campaign": camp.meta["id"], "setting": camp.setting, "party": camp.meta.get("party", []),
                "summary": state["summary"]}
-        for key in ("description", "scenario"):
-            if camp.meta.get(key):
-                out[key] = camp.meta[key]
+        if camp.meta.get("description"):
+            out["description"] = camp.meta["description"]
+        if camp.meta.get("scenario") and not any((camp.folder / "sessions").glob("*.json")):
+            out["scenario"] = camp.meta["scenario"]  # until the first session is over
         for key in ("time", "encounter"):
             if key in state:
                 out[key] = state[key]
+        out["brief"] = camp.brief()
         if camp.ruleset.warnings:
             out["warnings"] = camp.ruleset.warnings
         return out
@@ -140,10 +144,24 @@ def lookup(kind: str, query: str, detail: bool = False) -> str:
     return respond(lambda: rules_lookup(current().ruleset(), kind, query, detail))
 
 
-def log_event(text: str, tags: list[str] | None = None) -> str:
-    """Records a story beat (quest flag, NPC met, place reached) in the campaign log."""
-    return respond(lambda: current().require().log_event(text, tags or []))
+def story(action: str, target: str = "", text: str = "", status: str = "", tags: list[str] | None = None,
+          fields: dict | None = None) -> str:
+    """Story memory. action: note (text: log a moment); mark (target = beat or encounter id; status done/skipped,
+    or success/failure; unknown target + text adds a beat); npc (target id; fields attitude, status, last_seen,
+    notes, name, role); faction (fields stance, progress e.g. "+1", of, notes); thread (target, text, status
+    open/resolved/dropped); fact (text, tags); recall (target id, or text to search past sessions and
+    adventures); end_session (text = recap <=600 chars; status completed/failed/abandoned if the adventure is
+    over)."""
+    def run():
+        camp = current().require()
+        act = action.strip().lower()
+        if act == "recall":
+            return camp.recall(target, text)
+        if act == "end_session":
+            return camp.end_session(text, status)
+        return camp.story_update(act, target, text, status, tags or [], fields)
+    return respond(run)
 
 
 PLAY_TOOLS = [open_campaign, get_state, check, attack, cast_spell, adjust, encounter, rest, clock, inventory,
-              lookup, log_event]
+              lookup, story]

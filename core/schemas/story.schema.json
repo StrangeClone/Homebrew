@@ -1,0 +1,239 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://homebrew.local/schemas/story.schema.json",
+  "title": "Story memory",
+  "description": "What a campaign remembers between adventures (campaigns/<id>/story.json). Only parts relevant to the active adventure go into the session brief.",
+  "type": "object",
+  "additionalProperties": false,
+  "$defs": {
+    "storyId": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9_#-]{0,63}$",
+      "description": "Lower-case id: letters, digits, '-', '_' (NPC ids may be creature ids like bandit#1)."
+    },
+    "clock": {
+      "type": "object",
+      "required": [
+        "year",
+        "month",
+        "day",
+        "minute"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "year": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "month": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "day": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "minute": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "description": "In-game date (as campaign.json clock)."
+    }
+  },
+  "required": [
+    "cast",
+    "factions",
+    "threads",
+    "facts",
+    "chronicle"
+  ],
+  "properties": {
+    "cast": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/storyId"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "creature": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "role": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "attitude": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "status": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "last_seen": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "notes": {
+            "type": "string",
+            "maxLength": 200
+          }
+        }
+      }
+    },
+    "factions": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/storyId"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "stance": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "notes": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "progress": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Clock toward the faction's goal."
+          },
+          "of": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      }
+    },
+    "threads": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "text",
+          "status"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "$ref": "#/$defs/storyId"
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "status": {
+            "enum": [
+              "open",
+              "resolved",
+              "dropped"
+            ]
+          },
+          "opened_in": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "resolved_in": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      }
+    },
+    "facts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "text": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/storyId"
+            }
+          },
+          "since": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      }
+    },
+    "chronicle": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "adventure",
+          "title",
+          "result",
+          "summary"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "adventure": {
+            "$ref": "#/$defs/storyId"
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "result": {
+            "enum": [
+              "completed",
+              "failed",
+              "abandoned"
+            ]
+          },
+          "summary": {
+            "type": "string",
+            "maxLength": 600
+          },
+          "from": {
+            "$ref": "#/$defs/clock"
+          },
+          "to": {
+            "$ref": "#/$defs/clock"
+          }
+        }
+      }
+    }
+  }
+}

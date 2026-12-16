@@ -18,6 +18,20 @@ temperature : latitude baseline (hottest at equator) reduced by altitude
 precipitation : a piecewise latitude function approximating the real-world
                 Hadley/Ferrel/Polar cell pattern, with an orographic
                 dampening term that reduces moisture on high terrain.
+                When the plugin has a moisture field (build_moisture), the
+                baseline is also scaled by how far each point is from the sea
+                in the direction the prevailing wind comes from: trade winds
+                (from the east) below 30°, westerlies between 30° and 60°,
+                polar easterlies above. Mountains on the way cast a rain
+                shadow. Windward coasts get wetter, interiors and lee sides
+                drier.
+
+Moisture cache (plugins/biomes/moisture.npz)
+--------------------------------------------
+moisture  (n_mesh,) float16  moisture index in [0, 1] of every point of the
+                             Fibonacci mesh (region_manager.fibonacci_sphere);
+                             1 on the sea, decaying inland
+params    JSON of the parameters used
 
 Biome classification
 --------------------
@@ -127,8 +141,8 @@ def _temperature_index(lat_rad: np.ndarray, altitude: np.ndarray) -> np.ndarray:
     T_MIN   = -30.0          # 0 → −30 °C
     LAPSE   = 6.5 / 1000.0  # °C/m
 
-    base_temp = 32.0 * np.cos(lat_rad) ** 2 + T_MIN + T_RANGE * 0.0
-    # Shift so that equatorial sea level ≈ 32 °C, pole sea level ≈ −25 °C
+    # Equatorial sea level = T_MIN + T_RANGE = 32 °C, polar sea level = T_MIN = −30 °C
+    base_temp = T_MIN + T_RANGE * np.cos(lat_rad) ** 2
     # then subtract lapse for positive altitude on land
     land_mask = altitude > 0
     effective_temp = base_temp.copy()
@@ -137,7 +151,8 @@ def _temperature_index(lat_rad: np.ndarray, altitude: np.ndarray) -> np.ndarray:
     return np.clip((effective_temp - T_MIN) / T_RANGE, 0.0, 1.0)
 
 
-def _precipitation_index(lat_rad: np.ndarray, altitude: np.ndarray) -> np.ndarray:
+def _precipitation_index(lat_rad: np.ndarray, altitude: np.ndarray,
+                         moisture: np.ndarray | None = None) -> np.ndarray:
     """
     Dimensionless precipitation proxy in [0, 1].
     Approximates real-world latitude bands:
@@ -155,15 +170,22 @@ def _precipitation_index(lat_rad: np.ndarray, altitude: np.ndarray) -> np.ndarra
     # Piecewise latitude baseline (values hand-tuned to match Earth broadly)
     #   0°  → 1.0  (ITCZ, wet)
     #  15°  → 0.85
-    #  25°  → 0.3  (subtropical dry)
+    #  25°  → 0.15 (subtropical dry: hot deserts where the sea is far upwind)
     #  35°  → 0.55
     #  50°  → 0.75 (temperate wet)
     #  65°  → 0.4
     #  90°  → 0.15 (polar dry)
     LAT_KNOTS  = np.array([0.0,  15.0, 25.0, 35.0, 50.0, 65.0, 90.0]) * (np.pi / 180)
-    PREC_KNOTS = np.array([1.0,  0.85, 0.30, 0.55, 0.75, 0.40, 0.15])
+    PREC_KNOTS = np.array([1.0,  0.85, 0.15, 0.55, 0.75, 0.40, 0.15])
 
     precip = np.interp(abs_lat, LAT_KNOTS, PREC_KNOTS)
+
+    # Distance from the sea upwind (see compute_moisture): moisture 1 on a windward coast
+    # makes dry belts wetter, moisture near 0 (far interior, lee of a range) cuts the baseline (_moist_floor)
+    if moisture is not None:
+        m = np.clip(moisture, 0.0, 1.0)
+        floor = _moist_floor(lat_rad)
+        precip = precip * (floor + (1 - floor) * m) + MOIST_BOOST * m * (1 - precip)
 
     # Orographic rain-shadow: above 1500 m, reduce precipitation linearly
     SHADOW_START = 1500.0
@@ -174,6 +196,119 @@ def _precipitation_index(lat_rad: np.ndarray, altitude: np.ndarray) -> np.ndarra
         1.0
     )
     return np.clip(precip * orographic_factor, 0.0, 1.0)
+
+
+# ---------------------------------------------------------------------------
+# Moisture: distance from the sea in the direction the wind comes from
+# ---------------------------------------------------------------------------
+
+PLANET_RADIUS_KM = 6_750.0
+MOIST_BOOST = 0.40      # how far full moisture pulls precipitation towards 1
+MOISTURE_PARAMS = {
+    'n_mesh': 250_000,      # Fibonacci mesh the field is stored on (about 48 km between points)
+    'step_km': 50.0,        # march step
+    'max_km': 4000.0,       # stop marching after this distance (moisture ~ exp(-max/decay))
+    'decay_km': 1500.0,     # moisture e-folding distance over land
+    'barrier_m': 1500.0,    # e-folding height of the rain shadow cast by higher ground upwind
+    'fan_deg': 25.0,        # rays are cast at -2, -1, 0, +1, +2 times this angle around the wind
+    'blend_deg': 3.0,       # width of the change of wind regime at 30° and 60°
+    'smooth_passes': 2,     # neighbour-averaging passes over the result
+}
+
+
+def _moist_floor(lat_rad: np.ndarray) -> np.ndarray:
+    """
+    Share of the latitude baseline kept with no moisture at all: 0.45 in general, rising to 0.8 at
+    the equator, where rain comes mostly from local convection (so equatorial interiors stay wet).
+    """
+    return 0.45 + 0.35 * np.exp(-(np.degrees(lat_rad) / 12.0) ** 2)
+
+
+def _sigmoid(x):
+    return 1.0 / (1.0 + np.exp(-x))
+
+
+def _wind_regimes(points: np.ndarray, blend_deg: float):
+    """
+    The two wind regimes as (upwind unit tangent vectors (n, 3), weights (n,)).
+    Easterlies (trade winds below 30°, polar easterlies above 60°) come from the east and the
+    pole side; westerlies (30° to 60°) from the west and the equator side. The weights change
+    smoothly across 30° and 60°, so the moisture field has no seam there.
+    """
+    axis = np.array([0.0, 1.0, 0.0])                       # latitude = arcsin(y)
+    east = np.cross(axis, points)
+    east_n = np.linalg.norm(east, axis=1, keepdims=True)
+    east = np.where(east_n > 1e-9, east / np.maximum(east_n, 1e-12), np.array([1.0, 0.0, 0.0]))
+    north = np.cross(points, east)
+    lat = np.degrees(_latitude(points))
+    a = np.abs(lat)
+    pole_side = (np.sign(lat) + (lat == 0))[:, None]
+    d_east = east + 0.5 * pole_side * north
+    d_east /= np.linalg.norm(d_east, axis=1, keepdims=True)
+    w_east = _sigmoid((30 - a) / blend_deg) + _sigmoid((a - 60) / blend_deg)
+    return [(d_east, w_east), (-d_east, 1.0 - w_east)]
+
+
+def compute_moisture(mesh: np.ndarray, heights: np.ndarray, verbose: bool = False, **params) -> np.ndarray:
+    """
+    Moisture index in [0, 1] of every mesh point (unit vectors (n, 3), altitudes (n,)).
+
+    From each land point a fan of rays is cast in straight lines (great circles) against the
+    prevailing wind (both regimes, weighted, near 30° and 60°). Each ray stops at the sea and gives
+        exp(-distance / decay_km) * exp(-max(0, highest ground on the way - own height) / barrier_m)
+    (rays that meet no sea within max_km use max_km). The moisture of a point is the weighted mean of
+    its rays, smoothed over neighbouring land points. Sea points get 1.
+    """
+    from scipy.spatial import cKDTree
+    p = {**MOISTURE_PARAMS, **params}
+    moisture = np.ones(len(mesh))
+    land = np.flatnonzero(heights > 0)
+    if not len(land):
+        return moisture
+    tree = cKDTree(mesh)
+    pts = mesh[land]
+    fan = np.radians(p['fan_deg']) * np.array([-2, -1, 0, 1, 2])
+    fan_w = np.array([0.5, 1.0, 1.0, 1.0, 0.5])
+    ray_pt, ray_dir, ray_w = [], [], []
+    for d, w in _wind_regimes(pts, p['blend_deg']):
+        side = np.cross(pts, d)
+        for th, fw in zip(fan, fan_w):
+            sel = np.flatnonzero(w > 0.01)
+            ray_pt.append(sel)
+            ray_dir.append(np.cos(th) * d[sel] + np.sin(th) * side[sel])
+            ray_w.append(w[sel] * fw)
+    ray_pt = np.concatenate(ray_pt); ray_dir = np.concatenate(ray_dir); ray_w = np.concatenate(ray_w)
+    start = pts[ray_pt]
+    dist = np.full(len(ray_pt), p['max_km'])
+    hmax = heights[land][ray_pt].astype(np.float64)
+    active = np.arange(len(ray_pt))
+    step = p['step_km'] / PLANET_RADIUS_KM
+    n_steps = int(np.ceil(p['max_km'] / p['step_km']))
+    if verbose:
+        print(f'[moisture] {len(land)} land points, {len(ray_pt)} rays', flush=True)
+    for k in range(1, n_steps + 1):
+        t = k * step
+        idx = tree.query(np.cos(t) * start[active] + np.sin(t) * ray_dir[active], workers=-1)[1]
+        h = heights[idx]
+        sea = h <= 0
+        dist[active[sea]] = k * p['step_km']
+        keep = ~sea
+        hmax[active[keep]] = np.maximum(hmax[active[keep]], h[keep])
+        active = active[keep]
+        if verbose and k % 20 == 0:
+            print(f'[moisture] step {k}/{n_steps}: {len(active)} rays still inland', flush=True)
+        if not len(active):
+            break
+    barrier = np.maximum(0.0, hmax - heights[land][ray_pt])
+    ray_m = np.exp(-dist / p['decay_km']) * np.exp(-barrier / p['barrier_m'])
+    m = np.bincount(ray_pt, weights=ray_w * ray_m, minlength=len(land)) / \
+        np.maximum(np.bincount(ray_pt, weights=ray_w, minlength=len(land)), 1e-12)
+    moisture[land] = m
+    if p['smooth_passes'] > 0:
+        nbr = tree.query(pts, k=7, workers=-1)[1]                 # itself and 6 neighbours
+        for _ in range(int(p['smooth_passes'])):
+            moisture[land] = moisture[nbr].mean(axis=1)
+    return moisture
 
 
 # ---------------------------------------------------------------------------
@@ -275,8 +410,42 @@ class BiomePlugin(MapPlugin):
 
     SAVE_FILENAME = 'biome_plugin.json'
 
+    MOISTURE_FILENAME = 'moisture.npz'
+
     def __init__(self):
         super().__init__('biomes')
+        self.__moisture = None
+        self.__moisture_params = None
+        self.__tree = None
+
+    # ------------------------------------------------------------------
+    @property
+    def moisture(self) -> np.ndarray | None:
+        """Moisture of every Fibonacci mesh point (region_manager.fibonacci_sphere), or None."""
+        return self.__moisture
+
+    def build_moisture(self, world, verbose: bool = False, **params) -> np.ndarray:
+        """Compute and keep the moisture field of ``world`` (saved with the plugin)."""
+        from region_manager import fibonacci_sphere, _chunked
+        p = {**MOISTURE_PARAMS, **params}
+        mesh = fibonacci_sphere(int(p['n_mesh']))
+        heights = _chunked(world.point_height, mesh)
+        self.__moisture = compute_moisture(mesh, heights, verbose=verbose, **p)
+        self.__moisture_params = p
+        self.__tree = None
+        return self.__moisture
+
+    def moisture_at(self, points: np.ndarray) -> np.ndarray | None:
+        """Moisture at unit-sphere points (..., 3) from the nearest mesh point, or None without a field."""
+        if self.__moisture is None:
+            return None
+        if self.__tree is None:
+            from scipy.spatial import cKDTree
+            from region_manager import fibonacci_sphere
+            self.__tree = cKDTree(fibonacci_sphere(len(self.__moisture)))
+        pts = np.asarray(points, dtype=np.float64)
+        idx = self.__tree.query(pts.reshape(-1, 3), workers=-1)[1]
+        return self.__moisture[idx].reshape(pts.shape[:-1])
 
     # ------------------------------------------------------------------
     def feature_map(
@@ -302,7 +471,7 @@ class BiomePlugin(MapPlugin):
 
         lat  = _latitude(flat_points)
         T    = _temperature_index(lat, flat_heights)
-        P    = _precipitation_index(lat, flat_heights)
+        P    = _precipitation_index(lat, flat_heights, self.moisture_at(flat_points))
 
         flat_biomes = _classify(flat_heights, T, P)
         return flat_biomes.reshape(W, H)
@@ -321,11 +490,22 @@ class BiomePlugin(MapPlugin):
 
     # ------------------------------------------------------------------
     def save(self, directory: str):
-        # No relevant data
-        pass
+        """Saves the moisture field, if one was built."""
+        if self.__moisture is not None:
+            os.makedirs(directory, exist_ok=True)
+            np.savez_compressed(os.path.join(directory, self.MOISTURE_FILENAME),
+                                moisture=self.__moisture.astype(np.float16),
+                                params=json.dumps(self.__moisture_params))
 
     # ------------------------------------------------------------------
-    @classmethod
-    def load(cls, directory: str, **kwargs) -> 'BiomePlugin':
-        """Load a previously saved BiomePlugin (currently stateless, so just re-instantiate)."""
-        return cls()
+    def load(self, directory: str, **kwargs) -> 'BiomePlugin':
+        """Loads the moisture field if the world has one (worlds saved before it classify by latitude only)."""
+        self.__moisture = None
+        self.__moisture_params = None
+        self.__tree = None
+        path = os.path.join(directory, self.MOISTURE_FILENAME)
+        if os.path.exists(path):
+            d = np.load(path)
+            self.__moisture = d['moisture'].astype(np.float32)
+            self.__moisture_params = json.loads(str(d['params']))
+        return self

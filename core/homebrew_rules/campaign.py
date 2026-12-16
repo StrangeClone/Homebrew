@@ -3,11 +3,15 @@
 Folder layout::
 
     <campaign>/
-      campaign.json      setting, description, starting scenario, party, seed, roll counter, clock
+      campaign.json      setting, description, starting scenario, goal, party, seed, roll counter, clock,
+                         active adventure and running session
       creatures/         sheets created or changed in this campaign (template instances, advanced PCs)
       state/<id>.json    runtime state of each creature
       encounter.json     only during a fight
       log.jsonl          one line per action: arguments, rolls, and the before/after of every changed file
+      story.json         what the campaign remembers: NPCs, factions, threads, facts, chronicle (see story.py)
+      adventures/<id>.json  the campaign's adventures
+      sessions/<n>.json  one recap per played session
 
 Every action runs inside :meth:`Campaign.action`: the files it changed are written atomically
 (temp file + rename) and logged together, and :meth:`Campaign.undo` puts them back. Sheets that
@@ -33,6 +37,7 @@ from .errors import InvalidAction, NotFound, RulesError
 from .magic import slug
 from .ruleset import DEFAULT_DATA_DIR, DEFAULT_SETTINGS_DIR, Ruleset, find_setting_dir
 from .skills import ability_check, skill_check
+from .story import StoryMixin
 
 
 def _now() -> str:
@@ -61,7 +66,7 @@ def _diff(before, after) -> dict:
 
 
 #: Longest description and starting scenario (characters), as in ``campaign.schema.json``.
-STORY_LIMITS = {"description": 600, "scenario": 1000}
+STORY_LIMITS = {"description": 600, "scenario": 1000, "goal": 300}
 STORY_HELP = {
     "description": "what the campaign is about in a few sentences (premise, tone, the party's goal)",
     "scenario": "where the party starts, what is happening and what draws them in",
@@ -83,7 +88,7 @@ class CampaignLocked(RulesError):
     code = "campaign_locked"
 
 
-class Campaign:
+class Campaign(StoryMixin):
     """Opens a campaign folder. Use :meth:`create` to start a new one."""
 
     def __init__(self, folder: str | Path, data_dir: str | Path | None = None,
@@ -109,7 +114,7 @@ class Campaign:
     def create(cls, folder: str | Path, campaign_id: str, setting: str, party: Iterable[str] = (),
                seed: int | None = None, clock: dict | None = None, name: str = "",
                house_rules: dict | None = None, data_dir=None, settings_dir=None, lock: bool = True,
-               description: str = "", scenario: str = "") -> "Campaign":
+               description: str = "", scenario: str = "", goal: str = "") -> "Campaign":
         """``description`` (what the campaign is about) and ``scenario`` (how it starts) are required."""
         folder = Path(folder)
         if (folder / "campaign.json").exists():
@@ -146,6 +151,11 @@ class Campaign:
             meta["clock"] = clock
         if house_rules:
             meta["house_rules"] = house_rules
+        goal = (goal or "").strip()
+        if len(goal) > STORY_LIMITS["goal"]:
+            raise InvalidAction(f"the goal is {len(goal)} characters; keep it under {STORY_LIMITS['goal']}")
+        if goal:
+            meta["arc"] = {"goal": goal}
         _write_json(folder / "campaign.json", meta)
         (folder / "state").mkdir(exist_ok=True)
         campaign = cls(folder, data_dir, settings_dir, lock)
@@ -407,7 +417,7 @@ class Campaign:
         entries = self.log()
         undone = {e["args"]["undoes"] for e in entries if e.get("tool") == "undo"}
         targets = [e for e in reversed(entries)
-                   if e.get("tool") not in ("undo", "new_campaign") and e["n"] not in undone][:steps]
+                   if e.get("tool") not in ("undo", "new_campaign", "session_start") and e["n"] not in undone][:steps]
         if not targets:
             raise InvalidAction("nothing to undo")
         counter = self.roller.counter
@@ -416,7 +426,10 @@ class Campaign:
             for rel, change in e["files"].items():
                 if rel == "campaign.json":
                     restored = dict(change["before"] or {})
-                    for key in ("clock",):
+                    after = dict(change.get("after") or {})
+                    for key in ("clock", "session", "session_count", "active_adventure"):
+                        if restored.get(key) == after.get(key):
+                            continue  # only what this action changed (a later session start stays)
                         if key in restored:
                             self.meta[key] = restored[key]
                         else:
@@ -799,6 +812,16 @@ class Campaign:
             check_schema(enc, "encounter", "encounter.json")
         for path in sorted((self.folder / "creatures").glob("*.json")):
             check_schema(_read_json(path), "creature", f"creatures/{path.name}")
+        story = _read_json(self.folder / "story.json")
+        if story is not None:
+            check_schema(story, "story", "story.json")
+        for path in sorted((self.folder / "adventures").glob("*.json")):
+            check_schema(_read_json(path), "adventure", f"adventures/{path.name}")
+        for path in sorted((self.folder / "sessions").glob("*.json")):
+            check_schema(_read_json(path), "session", f"sessions/{path.name}")
+        active = self.meta.get("active_adventure")
+        if active and not (self.folder / "adventures" / f"{active}.json").is_file():
+            problems.append(f"active adventure {active} has no file in adventures/")
         rs = self.ruleset
         for path in sorted((self.folder / "state").glob("*.json")):
             rel = f"state/{path.name}"

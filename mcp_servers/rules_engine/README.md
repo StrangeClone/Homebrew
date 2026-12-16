@@ -9,7 +9,7 @@ rules_engine/
   server.py        entry point: arguments, profiles, FastMCP registration
   session.py       the open campaign, folders, and the common result/error format
   play_tools.py    the 12 table tools
-  author_tools.py  the 10 setup and downtime tools (--profile author)
+  author_tools.py  the 11 setup, downtime and adventure tools (--profile author)
   test_rules_engine.py   tool tests (full fight, errors, rulings, token budget)
   test_mcp_client.py     end-to-end test over stdio
 ```
@@ -37,11 +37,11 @@ Example client entry (Claude Desktop style):
 
 ## Tools
 
-**Play** (`--profile play`, about 1,700 schema tokens):
+**Play** (`--profile play`, about 1,950 schema tokens):
 
 | Tool | Does |
 |---|---|
-| `open_campaign(id)` | Opens a campaign (with its description and starting scenario); no id lists them |
+| `open_campaign(id)` | Opens a campaign and starts a session; returns its description, the starting scenario (until the first session ends) and a `brief` of the story so far; no id lists them |
 | `get_state(who)` | HP, MP, AC, conditions, weapon for an id, `party`, `encounter` or `all` |
 | `check(who, skill, dc, ...)` | Skill check (-5 untrained); `skill="initiative"`; `secret=True` hides the numbers |
 | `attack(attacker, defender, ...)` | Weapon skill vs AC, damage, Sneak Attack; `damage="1d6"` as a GM ruling |
@@ -52,9 +52,11 @@ Example client entry (Claude Desktop style):
 | `clock(action, ...)` | `get`, `advance`, `set` the in-game date (setting calendar) |
 | `inventory(who, action, item, ...)` | `add`, `remove`, `equip`, `unequip`, `give`, `coins` |
 | `lookup(kind, query)` | Short entry for a skill, spell, item, condition, rule, technique, creature or species |
-| `log_event(text, tags)` | Records a story beat |
+| `story(action, target, text, status, tags, fields)` | Story memory: `note` (log a moment), `mark` (beat or encounter progress), `npc`, `faction`, `thread`, `fact`, `recall` (details or search), `end_session` (recap; `status` says if the adventure is over) |
 
-**Author** (adds): `new_campaign`, `create_creature` (campaign-only creature from a sheet),
+**Author** (adds): `new_campaign` (with an optional `goal`), `adventure` (`list`, `show`, `create`, `edit`,
+`activate`, `close`: plan the campaign's adventures and close one with a chronicle summary and its
+consequences), `create_creature` (campaign-only creature from a sheet),
 `instantiate_template` (`bandit#1..n`), `party`, `award_xp`, `advance`, `learn_spell`, `undo`,
 `validate`, `roll`.
 
@@ -72,11 +74,25 @@ Every tool returns one compact JSON object:
 
 Actions taken out of turn during an encounter are allowed (reactions, GM decisions) and flagged in `notes`.
 
+## Sessions and adventures
+
+1. **Plan** (author profile, a larger model): `new_campaign`, then `adventure(create)` with the adventure JSON
+   (`core/schemas/adventure.schema.json`, the sections of the adventure-creator skill) and `adventure(activate)`.
+2. **Play** (play profile): `open_campaign` starts a session and returns the brief (at most about 1,200 tokens).
+   During play, `story(mark/npc/faction/thread/fact)` keeps the memory current and `story(recall)` fetches
+   details (a location, an encounter, an NPC, an old session).
+3. **End the session**: `story(end_session, text=recap)`. With `status="completed"` (or failed, abandoned) the
+   adventure is marked as over and waits for the author.
+4. **Close the adventure** (author): `adventure(close, summary=..., consequences=...)`. The summary goes to the
+   chronicle; facts, threads, NPC and faction changes go to `story.json`; the adventure file stays on disk,
+   out of the brief.
+
 ## Campaign folder
 
 `Homebrew/campaigns/<id>/` holds `campaign.json` (setting, description, starting scenario, party, seed, clock), `state/` (HP, MP,
 conditions, inventory per creature), `creatures/` (campaign-only sheets and changed sheets),
-`encounter.json` and `log.jsonl` (every action with its rolls and before/after, used by `undo`).
+`encounter.json`, `log.jsonl` (every action with its rolls and before/after, used by `undo`), `story.json`
+(NPCs, factions, threads, facts, chronicle), `adventures/` and `sessions/` (one recap per session).
 Sheets in `core/data/creatures` and `settings/<setting>/data/creatures` are never modified.
 A `.lock` file marks a campaign open in a running server; add `campaigns/*/.lock` to `.gitignore`.
 

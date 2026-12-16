@@ -25,7 +25,7 @@ async def main() -> None:
                 await session.initialize()
                 tools = [t.name for t in (await session.list_tools()).tools]
                 print(f"✓ {len(tools)} tools: {tools}")
-                assert len(tools) == 22
+                assert len(tools) == 23
 
                 async def call(name, **args):
                     res = await session.call_tool(name, arguments=args)
@@ -51,7 +51,9 @@ async def main() -> None:
                 assert (await call("encounter", action="end"))["ok"]
                 assert (await call("rest", who="party", hours=8))["ok"]
                 assert (await call("lookup", kind="spell", query="fireball"))["cast_dc"] == 13
-                assert (await call("log_event", text="The bandits fled into the woods"))["ok"]
+                assert (await call("story", action="note", text="The bandits fled into the woods"))["ok"]
+                assert (await call("story", action="thread", target="bandit-camp",
+                                   text="Where is the bandits' camp?"))["ok"]
                 assert (await call("undo"))["ok"]
                 assert (await call("validate"))["ok"]
         print("\nALL RULES ENGINE MCP TESTS PASSED ✓")

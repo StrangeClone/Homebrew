@@ -1,0 +1,115 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://homebrew.local/schemas/session.schema.json",
+  "title": "Session record",
+  "description": "One played session (campaigns/<id>/sessions/<n>.json): the model's recap plus stats the engine reads from log.jsonl.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "n",
+    "recap"
+  ],
+  "$defs": {
+    "storyId": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9_#-]{0,63}$",
+      "description": "Lower-case id: letters, digits, '-', '_' (NPC ids may be creature ids like bandit#1)."
+    },
+    "clock": {
+      "type": "object",
+      "required": [
+        "year",
+        "month",
+        "day",
+        "minute"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "year": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "month": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "day": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "minute": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "description": "In-game date (as campaign.json clock)."
+    }
+  },
+  "properties": {
+    "n": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "adventure": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "events": {
+      "type": "array",
+      "items": {
+        "type": "integer"
+      },
+      "minItems": 2,
+      "maxItems": 2,
+      "description": "First and last log.jsonl event of the session."
+    },
+    "recap": {
+      "type": "string",
+      "maxLength": 600
+    },
+    "from": {
+      "$ref": "#/$defs/clock"
+    },
+    "to": {
+      "$ref": "#/$defs/clock"
+    },
+    "stats": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "time": {
+          "type": "string"
+        },
+        "xp": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer"
+          }
+        },
+        "defeated": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "fights": {
+          "type": "integer"
+        },
+        "progress": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

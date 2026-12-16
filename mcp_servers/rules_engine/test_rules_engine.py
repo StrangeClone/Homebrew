@@ -11,6 +11,7 @@ import session
 HOMEBREW = Path(__file__).resolve().parents[2]
 FIXTURE_SETTINGS = HOMEBREW / "core" / "tests" / "fixtures" / "settings"
 RESULT_BUDGET_TOKENS = 500
+BRIEF_BUDGET_TOKENS = 1500  # open_campaign: the session brief (about 1,200 tokens) plus the party's state
 SCHEMA_BUDGET_TOKENS = 2000
 
 
@@ -21,7 +22,8 @@ def tokens(text: str) -> int:
 
 def call(fn, *args, **kwargs) -> dict:
     text = fn(*args, **kwargs)
-    assert tokens(text) <= RESULT_BUDGET_TOKENS, f"{fn.__name__} result over budget: {text[:200]}..."
+    budget = BRIEF_BUDGET_TOKENS if fn is P.open_campaign else RESULT_BUDGET_TOKENS
+    assert tokens(text) <= budget, f"{fn.__name__} result over budget: {text[:200]}..."
     return json.loads(text)
 
 
@@ -121,7 +123,7 @@ def test_inventory_lookup_log(camp):
     r = call(P.lookup, "spell", "burning hands")
     assert r["range"] == "self (4.5 meter cone)" and r["damage"] == "2d6 fire"
     assert call(P.lookup, "rule", "initiative")["ok"]
-    assert call(P.log_event, "Met the ferryman", ["npc"])["ok"]
+    assert call(P.story, "note", text="Met the ferryman", tags=["npc"])["ok"]
     assert camp.log()[-1]["tool"] == "log_event"
 
 
@@ -177,7 +179,7 @@ def test_tool_schemas_fit_the_budget():
                            for t in tools], separators=(",", ":"))
         if limit:
             assert tokens(text) <= limit, f"{profile}: {tokens(text)} tokens"
-        assert len(tools) == (12 if profile == "play" else 22)
+        assert len(tools) == (12 if profile == "play" else 23)
     assert tokens(server.INSTRUCTIONS) <= 400
 
 
@@ -201,3 +203,51 @@ def test_new_campaign_needs_a_description_and_a_scenario(s):
     assert not r["ok"] and "under 600" in r["error"]
     assert call(A.new_campaign, "ok", "Elerin", ["kasaa"], "A heist in the capital.", "A tavern at night.")["ok"]
     assert s.campaign.meta["scenario"] == "A tavern at night." and call(A.validate)["ok"]
+
+
+ADVENTURE = {
+    "id": "ferry", "title": "The Last Ferry", "premise": "The ferryman vanished and the river spirits are restless.",
+    "hook": "The village elder offers Kasaa silver to find the ferryman.",
+    "beats": [{"id": "search", "text": "Search the ferry house"}, {"id": "spirits", "text": "Bargain with the river spirits"}],
+    "win": {"primary": "Bring the ferryman back"}, "lose": "The river floods the village",
+    "cast": [{"id": "ferryman", "name": "Old Bren", "role": "missing", "secret": "He made a pact with the river"}],
+    "locations": [{"id": "ferry-house", "name": "Ferry house", "description": "Wet planks, a cold stove."}],
+    "encounters": [{"id": "drowned", "name": "Drowned guards", "type": "combat", "trigger": "night falls",
+                    "success": "The spirits listen", "failure": "Kasaa is dragged into the river"}],
+}
+
+
+def test_adventure_flow_through_the_tools(s, camp):
+    assert "no adventures" in call(A.adventure, "list")["summary"]
+    r = call(A.adventure, "create", data=json.dumps(ADVENTURE))
+    assert r["ok"] and "ferryman" in r["summary"], r
+    assert not call(A.adventure, "create", data='{"title": "x"}')["ok"]
+    assert call(A.adventure, "activate", "ferry")["ok"]
+    s.close()
+    r = call(P.open_campaign, "test_run")
+    brief = r["brief"]
+    assert brief["session"] == 1 and brief["adventure"]["hook"].startswith("The village elder")
+    assert "scenario" in r  # until the first session is over
+    assert call(P.story, "mark", "search")["next"][0]["id"] == "spirits"
+    assert call(P.story, "npc", "ferryman", fields={"status": "found", "last_seen": "the river bank"})["ok"]
+    assert call(P.story, "npc", "ferryman", fields='{"attitude": "ashamed"}')["ok"]
+    assert call(P.story, "thread", "river-pact", text="What did Bren promise the river?")["ok"]
+    assert call(P.story, "recall", "drowned")["encounter"]["failure"].startswith("Kasaa is dragged")
+    assert call(P.story, "recall", text="cold stove")["found"][0].startswith("location ferry-house")
+    assert not call(P.story, "dance")["ok"]
+    r = call(P.story, "end_session", text="Kasaa found Bren on the river bank.", status="completed")
+    assert r["ok"] and "adventure(close)" in r["summary"]
+    s.close()
+    r = call(P.open_campaign, "test_run")
+    assert r["brief"]["session"] == 2 and r["brief"]["last_session"].startswith("#1: Kasaa found Bren")
+    assert "scenario" not in r
+    r = call(A.adventure, "close", summary="Kasaa brought Bren home; the river pact is still unpaid.",
+             consequences=json.dumps({"threads": [{"id": "river-pact", "status": "open"}],
+                                      "facts": ["Bren owes the river a life"]}))
+    assert r["ok"], r
+    assert "Last Ferry" in call(A.adventure, "list")["summary"]
+    assert json.loads(A.adventure("show", "ferry"))["adventure"]["status"] == "completed"
+    r = call(P.open_campaign, "test_run")
+    assert r["brief"]["chronicle"][0].startswith("The Last Ferry (completed)")
+    assert r["brief"]["adventure"].startswith("none active")
+    assert call(A.validate)["ok"]

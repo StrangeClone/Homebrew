@@ -1,9 +1,10 @@
 {
   "id": "taaz",
   "name": "Taaz",
-  "description": "The Taaz group is a group that supposedly evolved in the mountains of Taaz, and spread in the surrounding areas. They're 1.2-1.5 meters tall, have robust and strong bodies. Their skin and hair color varies from a specie to another. They adapted for living on the mountains and in the galleries they have dug in them, and prefer cold climates.",
+  "description": "The Taaz group is a group that supposedly evolved in the mountains of Taaz. During the ancient era, they spread on the mountains of Azuria, then on Paoka. During the first era, they also settled the Ezar mountains.\nThey're 1.2-1.5 meters tall, have robust and strong bodies. Their skin is covered in fur, since they are adapted for living on the mountains and in the galleries they dig in them, they prefer cold climates. The colour of their fur varies from specie to specie.",
   "origin": "the mountains of Taaz",
   "height": "1.2-1.5 m",
   "build": "robust and strong",
-  "habitat": "mountains and dug galleries; cold climates"
+  "habitat": "Anciently, the Azurian and Paokan mountains and polar areas; during the fourth era they spread in the mountains of Ezar as well. Smaller communities may be found in cold areas of other continents.",
+  "summary": "Taaz group, usually found on mountains and cold climates; they are short and covered in fur"
 }

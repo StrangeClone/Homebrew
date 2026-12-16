@@ -43,6 +43,15 @@
       "$ref": "common.schema.json#/$defs/id",
       "description": "Id of the capital (a place)."
     },
+    "map_regions": {
+      "type": "array",
+      "items": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "uniqueItems": true,
+      "description": "Ids of the regions of the world map (the provinces built by the regions plugin in settings/<setting>/world) that make up its territory. Pick them on the globe."
+    },
     "government": {
       "type": "string"
     },

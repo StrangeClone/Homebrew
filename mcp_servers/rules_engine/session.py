@@ -61,7 +61,7 @@ class Session:
         return self.campaign
 
     def create(self, campaign_id: str, setting: str, party: list[str], seed: int | None = None,
-               name: str = "", description: str = "", scenario: str = "") -> Campaign:
+               name: str = "", description: str = "", scenario: str = "", goal: str = "") -> Campaign:
         folder = self.folder(campaign_id)
         if (folder / "campaign.json").exists():
             raise InvalidAction(f"campaign '{campaign_id}' already exists; open it with open_campaign")
@@ -70,7 +70,7 @@ class Session:
         try:
             self.campaign = Campaign.create(folder, folder.name, setting, party=party, seed=seed, name=name,
                                             data_dir=self.data_dir, settings_dir=self.settings_dir,
-                                            description=description, scenario=scenario)
+                                            description=description, scenario=scenario, goal=goal)
         except BaseException:
             if not existed:
                 shutil.rmtree(folder, ignore_errors=True)

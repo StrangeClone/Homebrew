@@ -34,6 +34,7 @@ These are design targets, not measured values. Revisit them when a model is avai
 |---|---|
 | Play-profile tool schemas | under 2,000 tokens total, about 8 to 10 tools |
 | Single tool result | under 500 tokens (state summaries under 500) |
+| Session brief (`open_campaign`) | under 1,200 tokens, once per session |
 | Rules cheat sheet in system prompt | under 1,500 tokens |
 | Retrieved lore per turn | under 600 tokens (top 3 chunks, truncated) |
 | Full session context budget | well under 8k, leaving room for history |
@@ -49,7 +50,7 @@ Add a test that fails when a tool's schema or typical output exceeds its budget.
 | `core/homebrew_rules` | Library with one module per part of the game: dice (seeded, logged), checks, conditions, creatures (sheet vs state), combat and initiative, magic, advancement, items, calendar, campaign folder with event log and undo. 112 tests. |
 | `core/data`, `core/schemas` | All core rules as JSON, with a JSON Schema per file. Setting data layered on top (`settings/<s>/data`, `setting.json` removals). |
 | `spellbook` MCP server | Authoring server on top of the library: spells (core + setting, structured format), NPCs as creature sheets (core templates + setting characters), working setting. 15 tools. |
-| `rules_engine` MCP server | Play server on top of `Campaign` (design: https://claude.ai/artifact/SKrYkfKDxxTjYBi3zn6U9v): 12 play tools, plus 10 campaign setup and downtime tools with `--profile author`. Tested in code and over MCP; not yet tested in a real session with Claude. |
+| `rules_engine` MCP server | Play server on top of `Campaign` (design: https://claude.ai/artifact/SKrYkfKDxxTjYBi3zn6U9v): 12 play tools, plus 11 campaign setup, downtime and adventure tools with `--profile author`. Campaigns are played as linked adventures with a story memory and a session brief (design: https://claude.ai/artifact/Q3pehjcRv79gs7j3aBaT3Q). Tested in code and over MCP; not yet tested in a real session with Claude. |
 | RAG, model hardening | Not started (RAG not needed yet; hardening blocked on hardware). |
 
 ### Decided since the first version of this roadmap
@@ -92,9 +93,10 @@ Add a test that fails when a tool's schema or typical output exceeds its budget.
 ## Phase 2: Campaign state and play tools
 
 - ✓ Campaign state in the library: a campaign folder per play-through with setting, party, seed, in-game clock (setting calendar), creature states, encounter, and a `log.jsonl` event log with undo.
-- ✓ Profiles: `play` (12 tools: open_campaign, get_state, check, attack, cast_spell, adjust, encounter, rest, clock, inventory, lookup, log_event) and `author` (adds new_campaign, create_creature, instantiate_template, party, award_xp, advance, learn_spell, undo, validate, roll). `spellbook` keeps content authoring. All of them read the same files through the library.
+- ✓ Profiles: `play` (12 tools: open_campaign, get_state, check, attack, cast_spell, adjust, encounter, rest, clock, inventory, lookup, story) and `author` (adds new_campaign, adventure, create_creature, instantiate_template, party, award_xp, advance, learn_spell, undo, validate, roll). `spellbook` keeps content authoring. All of them read the same files through the library.
 - ✓ Compact, fixed-shape results (`ok`, `summary`, `rolls`, `changes`, `event`; errors with `did_you_mean` or `needs_ruling`).
 - ✓ Token budget test: play schemas about 1,700 tokens (budget 2,000); every tool result in the tests under 500.
+- ✓ Adventures and story memory: `adventures/`, `sessions/` and `story.json` in the campaign folder; `open_campaign` starts a session and returns a brief (under 1,200 tokens); `story` (play) records beats, NPCs, factions, threads and facts, recalls details and ends the session with a recap; `adventure` (author) plans, activates and closes adventures into the chronicle.
 - ○ First real sessions with Claude as the client: note which tools or results confuse the model and adjust.
 - ○ Spellbook gaps for authoring: delete a spell, hide a core spell or template in a setting without editing `setting.json` by hand, look up items, species and techniques.
 

@@ -1,0 +1,23 @@
+{
+  "id": "porotan_plains",
+  "name": "Porotan Plains",
+  "kind": "area",
+  "summary": "Savannas and jungles around the Porot lake",
+  "map_regions": [
+    850,
+    869,
+    874,
+    917,
+    920,
+    923,
+    950,
+    959,
+    980,
+    989,
+    1001,
+    1023,
+    1025,
+    1058,
+    1071
+  ]
+}

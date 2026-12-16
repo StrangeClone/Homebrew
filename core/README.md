@@ -74,6 +74,7 @@ core spell in the setting (core stays unchanged).
 | `magic.py` | `SpellCatalog`, `Spell`, `cast_spell`, `learn_spell`, `parse_casting_time`, `parse_range` | Layered spell files, text parsing, learning, casting, saves |
 | `calendar.py` | `Calendar`, `GameTime` | Fantasy calendars and in-game time |
 | `campaign.py` | `Campaign` | Campaign folder, atomic writes, event log, undo, lock file, GM actions |
+| `story.py` | `StoryMixin` (part of `Campaign`) | Adventures, sessions, story memory (NPCs, factions, threads, facts, chronicle), session brief, recall |
 | `characters.py` | `CreatureStore`, `normalize_sheet`, `derived_stats`, `export_markdown` | NPC files: storage in core/setting layers, input conversion, Markdown export |
 | `lookup.py` | `lookup` | Short GM-facing entries for skills, spells, items, conditions, rules, techniques, creatures, species |
 | `schemas.py` | `validate`, `bundled` | Validation against `schemas/` (optional `jsonschema`) |
@@ -98,6 +99,28 @@ camp.close()
 Each campaign action returns `{"ok": true, "summary": ..., "rolls": [...], "changes": {...}, "event": n}`
 and appends one line to `log.jsonl`. Sheets in `core/data/creatures` and `settings/<setting>/data/creatures` are never edited: a
 changed sheet (after advancement) is saved in the campaign's `creatures/` folder.
+
+## Adventures and story memory
+
+A campaign is played as a chain of adventures, and the model never reads the whole history. Opening a
+campaign starts a session and `camp.brief()` builds what the model needs (about 1,200 tokens at most): the
+campaign goal, the active adventure (next beats, win and lose conditions, names of locations and pending
+encounters), the last session's recap, the last chronicle entries, open threads, the adventure's NPCs, faction
+clocks and related facts. Everything else stays on disk and `camp.recall(target, query)` fetches it.
+
+```python
+camp.adventure_create(adventure_json)          # schemas/adventure.schema.json (the adventure-creator skill's sections)
+camp.adventure_activate("sunken-temple")
+camp.start_session()                           # done by open_campaign
+camp.story_update("mark", "find-boat")         # beat or encounter progress
+camp.story_update("npc", "mirela", fields={"attitude": "grateful"})
+camp.story_update("thread", "missing-brother", text="Where is Mirela's brother?")
+camp.end_session("Kasaa found the boat...", adventure_over="completed")   # sessions/1.json with stats from the log
+camp.adventure_close(summary="...", consequences={"facts": [...], "threads": [...], "npcs": {...}, "factions": {...}})
+```
+
+Files: `story.json`, `adventures/<id>.json`, `sessions/<n>.json`, each with a schema in `schemas/`. Every change
+goes through the event log, so `undo` reverts it; the session start itself is never undone.
 
 ## Tests
 

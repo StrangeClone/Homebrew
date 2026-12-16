@@ -11,12 +11,66 @@ from map_plugin import MapPlugin
 from scipy.spatial import SphericalVoronoi
 from scipy.interpolate import RegularGridInterpolator
 
+#: Every tunable number of the altitude algorithm. generate(..., params={...}) overrides any of them; the values
+#: used are saved in meta.json, so a saved world always reloads with its own. With these defaults the
+#: algorithm gives exactly the maps it gave before the parameters existed.
+DEFAULT_PARAMS = {
+    # plates: the sphere is split into tectonic_plates * cells_per_plate Voronoi cells, grouped into plates
+    'cells_per_plate': 10,
+    'plate_noise_scale': 1.5,        # base height of each plate: Perlin noise at this frequency...
+    'plate_noise_octaves': 2,        # ...with these octaves
+    'cell_jitter': 0.1,              # random relative change of each cell's height (std, as a fraction of the heights' std)
+    'land_mean_altitude': 1000.0,    # cell heights are scaled so that land cells average this (m)
+    'ocean_mean_depth': None,        # if set (m, positive), ocean cells are scaled separately to average -this
+    'idw_power': 3.0,                # altitude between cells: inverse-distance weighting with this power
+    # tectonics: features along the borders between plates
+    'convergence_threshold': 0.1,    # relative speed below which a border makes no feature
+    'mountain_mean_altitude': 1000.0,       # height of a range per unit of relative speed (m)
+    'mountain_altitude_deviation': 200.0,   # its random deviation per unit of speed (m)
+    'mountain_spread': np.pi / 50,          # decay of a range's height with distance (radians)
+    'subduction_height_factor': 0.5,        # subduction heights relative to mountain ranges
+    'subduction_spread': np.pi / 150,       # decay of a subduction's mountains and trench (radians)
+    'subduction_offset': 2.0,               # distance of mountains and trench from the border, in units of 2π/100 rad
+    'feature_step': 2 * np.pi / 100,        # spacing of the peaks along a range (radians); keep it below ~2 spreads
+    # small-scale detail: fractal Perlin noise added everywhere
+    'detail_noise_scale': 5.0,
+    'detail_noise_octaves': 16,
+    'detail_noise_lacunarity': 3.0,
+    'detail_noise_persistence': 0.5,
+    'detail_noise_amplitude': 250.0,        # standard deviation (m)
+    'detail_noise_altitude_gain': 0.0,      # noise multiplied by 1 + gain * (altitude before noise, km); 0 = uniform noise
+}
+
+#: Earth-like parameters: tuned with evaluate.py (score 1.51 instead of 3.05 over seeds 1-24, 0 being Earth), then
+#: adjusted by eye: collision heights halved (no 10 km peaks, fewer ranges rising out of the ocean), detail noise
+#: 200 m growing with altitude (rugged mountains, flat plains).
+#: Use them with sea_percentage=EARTHLIKE_SEA_PERCENTAGE: generate(seed, 25, EARTHLIKE_SEA_PERCENTAGE, params=EARTHLIKE_PARAMS)
+EARTHLIKE_PARAMS = {
+    'ocean_mean_depth': 3360.0,
+    'land_mean_altitude': 345.0,
+    'mountain_mean_altitude': 2120.0,
+    'mountain_spread': 0.010,
+    'subduction_spread': 0.027,
+    'idw_power': 4.3,
+    'detail_noise_amplitude': 200.0,
+    'detail_noise_altitude_gain': 1.0,
+    'feature_step': 0.010,
+}
+EARTHLIKE_SEA_PERCENTAGE = 68
+
+
 class WorldManager:
 
     def __init__(self):
-        pass
+        self.params = dict(DEFAULT_PARAMS)
 
-    def generate(self, seed : int, tectonic_plates : int, sea_percentage : int = 70, hash_table_dimension : int = 256):
+    def generate(self, seed : int, tectonic_plates : int, sea_percentage : int = 70, hash_table_dimension : int = 256,
+                 params : dict | None = None):
+        unknown = set(params or {}) - set(DEFAULT_PARAMS)
+        if unknown:
+            raise ValueError(f'unknown parameters: {sorted(unknown)}')
+        self.params = {**DEFAULT_PARAMS, **(params or {})}
+        P = self.params
         self.__hash_table_dimension = hash_table_dimension
         self.__seed = seed
         self.__n_of_plates = tectonic_plates
@@ -24,13 +78,13 @@ class WorldManager:
 
         self.regions_rng = np.random.default_rng(seed)
 
-        points = self.__random_dirs(tectonic_plates * 10, self.regions_rng)
+        points = self.__random_dirs(tectonic_plates * P['cells_per_plate'], self.regions_rng)
 
         self.__sv = SphericalVoronoi(points=points)
         self.__sv.sort_vertices_of_regions()
 
         plates_indices = self.regions_rng.choice(self.__sv.points.shape[0], size=(tectonic_plates), replace=False)
-        plates_heights = self.__perlin(self.__sv.points[plates_indices] * 1.5, 2)
+        plates_heights = self.__perlin(self.__sv.points[plates_indices] * P['plate_noise_scale'], P['plate_noise_octaves'])
 
         self.__adjacency_graph_cache = None
 
@@ -39,12 +93,18 @@ class WorldManager:
         self.__sea_level = np.percentile(self.__seeds_heights, sea_percentage)
 
         self.__seeds_heights = (self.__seeds_heights - self.__sea_level)
-        average_altitude = self.__seeds_heights[self.__seeds_heights > 0].mean()
-        self.__seeds_heights = self.__seeds_heights / average_altitude * 1000
+        land = self.__seeds_heights > 0
+        average_altitude = self.__seeds_heights[land].mean()
+        if P['ocean_mean_depth'] is None:
+            self.__seeds_heights = self.__seeds_heights / average_altitude * P['land_mean_altitude']
+        else:
+            average_depth = -self.__seeds_heights[~land].mean()
+            self.__seeds_heights = np.where(land, self.__seeds_heights / average_altitude * P['land_mean_altitude'],
+                                            self.__seeds_heights / average_depth * P['ocean_mean_depth'])
         self.__sea_level = 0
 
-        self.__mountain_mean_altitude = 1000
-        self.__mountain_altitude_deviation = 200
+        self.__mountain_mean_altitude = P['mountain_mean_altitude']
+        self.__mountain_altitude_deviation = P['mountain_altitude_deviation']
 
         self.tectonic_rng = np.random.default_rng(seed + 1)
         self.__geological_features : list[GeologicalFeature] = []
@@ -78,6 +138,7 @@ class WorldManager:
                 'seed' : self.__seed,
                 'hash_table_dim' : self.__hash_table_dimension,
                 'n_of_plates' : self.__n_of_plates,
+                'params' : self.params,
                 'plugins' : {plugin.name : {'class': plugin.__class__.__name__, 'module': plugin.__class__.__module__} for plugin in self.__plugins}
             })
             f.write(json_str)
@@ -111,6 +172,7 @@ class WorldManager:
         self.__seed = meta['seed']
         self.__hash_table_dimension = meta['hash_table_dim']
         self.__n_of_plates = meta['n_of_plates']
+        self.params = {**DEFAULT_PARAMS, **meta.get('params', {})}
 
         data = np.load(dir_name + '/regions.npz')
         
@@ -185,7 +247,7 @@ class WorldManager:
 
         self.__seeds_heights = np.zeros(self.__sv.points.shape[0])
         self.__seeds_heights = plates_heights[assignments]
-        self.__seeds_heights *= 1 + self.regions_rng.normal(0, self.__seeds_heights.std() / 10, size=(self.__seeds_heights.shape))
+        self.__seeds_heights *= 1 + self.regions_rng.normal(0, self.__seeds_heights.std() * self.params['cell_jitter'], size=(self.__seeds_heights.shape))
 
         return assignments
 
@@ -302,16 +364,17 @@ class WorldManager:
             edges = list(set(self.__sv.regions[region_a]) & set(self.__sv.regions[region_b]))
             extremes = self.__sv.vertices[edges]
 
-            if abs(delta) > 0.1:
+            if abs(delta) > self.params['convergence_threshold']:
                 if (self.__seeds_heights[region_a] > 0) == (self.__seeds_heights[region_b] > 0):
                     self.__geological_features.append(MountainRange(extremes=extremes,   # or rift if delta < 0
                             height=self.tectonic_rng.normal(self.__mountain_mean_altitude * delta, self.__mountain_altitude_deviation * abs(delta)), 
-                            spread=np.pi / 50))
+                            spread=self.params['mountain_spread'], step=self.params['feature_step']))
                 else:
                     self.__geological_features.append(Subduction(extremes=extremes,
                             direction_from_ocean=normal if self.__seeds_heights[region_a] < self.__sea_level else -normal,
-                            height=self.tectonic_rng.normal(self.__mountain_mean_altitude * abs(delta) / 2, self.__mountain_altitude_deviation * abs(delta)), 
-                            spread=np.pi / 150))
+                            height=self.tectonic_rng.normal(self.__mountain_mean_altitude * abs(delta) * self.params['subduction_height_factor'], self.__mountain_altitude_deviation * abs(delta)), 
+                            spread=self.params['subduction_spread'], offset=self.params['subduction_offset'],
+                            step=self.params['feature_step']))
 
     def regions_adjacency_graph(self):
         """
@@ -403,7 +466,9 @@ class WorldManager:
         ref_rng = np.random.default_rng(self.__seed + 2)
         ref_points = self.__random_dirs(10_000, ref_rng)   # uniform sphere sample
         one_time_rng = np.random.default_rng(self.__seed + 2)
-        n_ref = self.__perlin(ref_points * 5, 16, lacunarity=3, rng=one_time_rng)
+        P = self.params
+        n_ref = self.__perlin(ref_points * P['detail_noise_scale'], P['detail_noise_octaves'], lacunarity=P['detail_noise_lacunarity'],
+                              persistence=P['detail_noise_persistence'], rng=one_time_rng)
         self.__perlin_noise_mean = float(n_ref.mean())
         self.__perlin_noise_std  = float(n_ref.std())
 
@@ -414,7 +479,8 @@ class WorldManager:
         
         distances_from_plates = WorldManager.distance_in_radians(p, self.__sv.points)
 
-        weights = 1 / np.pow(np.clip(distances_from_plates, min=1e-6), 3)
+        P = self.params
+        weights = 1 / np.pow(np.clip(distances_from_plates, min=1e-6), P['idw_power'])
 
         s = (self.__seeds_heights * weights).sum(axis=1) / weights.sum(axis=1)
 
@@ -423,12 +489,16 @@ class WorldManager:
             t += feature.height_influence(p)
 
         one_time_rng = np.random.default_rng(self.__seed + 2)   # to get same results at every generation
-        factor = 250
-        n = self.__perlin(p * 5, 16, lacunarity=3, rng=one_time_rng)
+        factor = P['detail_noise_amplitude']
+        n = self.__perlin(p * P['detail_noise_scale'], P['detail_noise_octaves'], lacunarity=P['detail_noise_lacunarity'],
+                          persistence=P['detail_noise_persistence'], rng=one_time_rng)
         # Normalise using the fixed reference statistics computed during generate()
         # so the result is independent of the number and position of input points.
         n = (n - self.__perlin_noise_mean) / self.__perlin_noise_std
         n *= factor
+        if P['detail_noise_altitude_gain']:
+            # rugged mountains, flat plains: the noise grows with the altitude the point has before it
+            n *= 1 + P['detail_noise_altitude_gain'] * np.maximum(s + t, 0) / 1000
 
         return s + t + n
     

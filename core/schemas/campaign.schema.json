@@ -103,6 +103,87 @@
     "event_counter": {
       "type": "integer",
       "minimum": 0
+    },
+    "arc": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "goal": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "stakes": {
+          "type": "string",
+          "maxLength": 300
+        }
+      },
+      "description": "The campaign's overall goal (optional)."
+    },
+    "active_adventure": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Id of the adventure being played (adventures/<id>.json), or null for free play."
+    },
+    "session_count": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Sessions started so far."
+    },
+    "session": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "n",
+        "start_event"
+      ],
+      "description": "The running session (absent between sessions).",
+      "properties": {
+        "n": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "start_event": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "adventure": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "start_clock": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "year",
+            "month",
+            "day",
+            "minute"
+          ],
+          "properties": {
+            "year": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "month": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "day": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "minute": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "description": "In-game date; minute is minutes since midnight."
+        }
+      }
     }
   }
 }

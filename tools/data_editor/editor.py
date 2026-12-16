@@ -42,6 +42,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from world import WorldFiles  # noqa: E402  (tools/data_editor/world.py)
+
 HERE = Path(__file__).resolve().parent
 DEFAULT_ROOT = HERE.parents[1]          # Homebrew/
 
@@ -121,7 +124,7 @@ class Store:
         self.backup_root = self.root / ".editor_backups"
         self.session_stamp = _dt.datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
         self.lock = threading.Lock()
-        self.texture_lock = threading.Lock()
+        self.world = WorldFiles(self.root, self.settings_dir)
         self.schemas = self._load_schemas_module()
 
     # ---- library reuse
@@ -276,7 +279,8 @@ class Store:
                 "order": d.get("order") if isinstance(d.get("order"), (int, float))
                 else -d["years_ago"] if isinstance(d.get("years_ago"), int) else None,
                 "summary": d.get("summary", "") if isinstance(d.get("summary", ""), str) else "",
-                "status": d.get("status", ""), "error": e.get("error"), **flags}
+                "status": d.get("status", ""), "error": e.get("error"),
+                **({"map_regions": d.get("map_regions") or []} if kind == "nations" else {}), **flags}
 
     def get(self, rel: str, index) -> dict:
         content = read_json(self.resolve(rel))
@@ -416,52 +420,6 @@ class Store:
         finally:
             sys.path.remove(str(self.core_dir))
 
-    # ---- world map (rendered by mcp_servers/fantasy_maps, which needs numpy, scipy and networkx)
-    def maps_dir(self) -> Path:
-        return self.root / "mcp_servers" / "fantasy_maps"
-
-    def world_dir(self, setting: str | None) -> Path | None:
-        """The saved world shown on the globe: settings/<S>/world if the setting has one, else the
-        example world mcp_servers/fantasy_maps/basic."""
-        candidates = ([self.layer_dir(setting).parent / "world"] if setting else []) + [self.maps_dir() / "basic"]
-        return next((d for d in candidates if (d / "meta.json").is_file()), None)
-
-    TEXTURE_HEIGHT = 1024
-
-    def world_texture(self, setting: str | None, layer: str = "heights") -> Path:
-        """Path of a globe texture of the setting's world, rendered on first use and again whenever the
-        saved data is newer than the image. ``layer`` "heights": <world>/texture.png (altitudes, no
-        plugins); "regions": <world>/regions.png, a transparent overlay of the cached region borders.
-        Rendering runs texture.py in a separate process, so the editor itself stays standard-library only."""
-        world = self.world_dir(setting)
-        if world is None:
-            raise FileNotFoundError("no saved world map found (expected settings/<setting>/world or "
-                                    "mcp_servers/fantasy_maps/basic)")
-        if layer == "regions":
-            sources = list((world / "plugins" / "regions").glob("regions*"))
-            if not sources:
-                raise FileNotFoundError("this world has no regions yet: build them with the regions plugin "
-                                        "(region_manager.RegionManager) and save them in plugins/regions")
-            # twice the resolution of the altitudes, so that borders stay thin when zooming in
-            texture, extra = world / "regions.png", ["--regions", "--height", str(2 * self.TEXTURE_HEIGHT)]
-        else:
-            sources = [world / "meta.json", *world.glob("*.npz"), *(world / "geological_features").glob("*")]
-            # every pixel computed exactly (lod 1): interpolated altitudes would move the coastlines
-            # away from the ones of the regions plugin, which uses exact altitudes
-            texture, extra = world / "texture.png", ["--lod", "1"]
-        data_time = max(p.stat().st_mtime for p in sources)
-        with self.texture_lock:
-            if not texture.is_file() or texture.stat().st_mtime < data_time:
-                proc = subprocess.run([sys.executable, str(self.maps_dir() / "texture.py"), str(world), str(texture),
-                                       "--height", str(self.TEXTURE_HEIGHT), *extra],
-                                      capture_output=True, text=True, timeout=600)
-                if proc.returncode != 0 or not texture.is_file():
-                    last = (proc.stderr.strip().splitlines() or ["unknown error"])[-1]
-                    hint = (" Install the map generator's packages: pip install numpy scipy networkx"
-                            if "ModuleNotFoundError" in proc.stderr else "")
-                    raise RuntimeError(f"rendering the world map failed: {last}.{hint}")
-        return texture
-
     def check_setting(self, setting: str | None) -> dict:
         """Load the whole layered ruleset with the real library and report what it says."""
         problems: list[str] = []
@@ -539,6 +497,10 @@ class Lifetime:
         threading.Thread(target=self.server.shutdown, daemon=True).start()
 
 
+#: /api/world/<name> -> globe image (see world.py)
+GLOBE_LAYERS = {"texture": "heights", "regions": "regions", "biomes": "biomes", "region_ids": "ids"}
+
+
 class Handler(BaseHTTPRequestHandler):
     store: Store = None  # set in main()
     lifetime: Lifetime = None
@@ -601,10 +563,11 @@ class Handler(BaseHTTPRequestHandler):
                 self._json({"schema": s.schema(q["kind"])})
             elif url.path == "/api/check":
                 self._json(s.check_setting(q.get("setting") or None))
-            elif url.path == "/api/world/texture":
-                self._send(HTTPStatus.OK, s.world_texture(q.get("setting") or None).read_bytes(), "image/png")
-            elif url.path == "/api/world/regions":
-                self._send(HTTPStatus.OK, s.world_texture(q.get("setting") or None, "regions").read_bytes(), "image/png")
+            elif url.path.startswith("/api/world/") and url.path[11:] in GLOBE_LAYERS:
+                layer = GLOBE_LAYERS[url.path[11:]]
+                self._send(HTTPStatus.OK, s.world.texture(q.get("setting") or None, layer).read_bytes(), "image/png")
+            elif url.path == "/api/world/region_info":
+                self._json(s.world.region_info(q.get("setting") or None))
             else:
                 self._json({"error": "not found"}, HTTPStatus.NOT_FOUND)
         self._guard(run)

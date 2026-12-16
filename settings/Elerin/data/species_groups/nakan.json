@@ -2,5 +2,6 @@
   "id": "nakan",
   "name": "Nakan",
   "description": "The Nakan group is an heterogenous group that includes the Naks and all the sapient species created by their empire. Their features varies greatly from a specie to another, since their evolution has been engineered.",
-  "origin": "engineered by the Nakar Empire"
+  "origin": "engineered by the Nakar Empire",
+  "summary": "Umbrella term for the Naks and the species they engineered"
 }

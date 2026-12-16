@@ -34,6 +34,9 @@ regions.npz
     area_km2     (R,)      float32
     mean_height  (R,)      float32 mean altitude of the region's mesh points (metres)
     biome        (R,)      int16   dominant Biome (biome_plugin.Biome) of the region
+    biome_share  (R, B)    float32 share of the region's area in each Biome (rows sum to 1)
+    moisture     (R,)      float32 mean moisture index (biome_plugin.compute_moisture) of the region,
+                                   or -1 if the world's biomes plugin has no moisture field
     vertices     (V, 3)    float32 border vertices on the unit sphere, polylines stored one after another
     line_offsets (L+1,)    int64   polyline k is vertices[line_offsets[k]:line_offsets[k+1]]
     line_pairs   (L, 2)    int16   the two regions on either side of polyline k
@@ -56,7 +59,7 @@ from scipy.sparse.csgraph import connected_components, dijkstra
 from scipy.spatial import ConvexHull, cKDTree
 
 from map_plugin import MapPlugin
-from biome_plugin import _latitude, _temperature_index, _precipitation_index, _classify
+from biome_plugin import Biome, _latitude, _temperature_index, _precipitation_index, _classify
 
 BORDER_NONE, BORDER_LAND, BORDER_COAST, BORDER_SEA = 0, 1, 2, 3
 PLANET_RADIUS_KM = 6_750.0
@@ -149,6 +152,16 @@ class RegionManager(MapPlugin):
         return self.__biome
 
     @property
+    def moisture(self) -> np.ndarray:
+        """Mean moisture index of every region, -1 where unknown."""
+        return self.__moisture
+
+    @property
+    def biome_share(self) -> np.ndarray:
+        """Share of each region's area in each Biome, shape (R, len(Biome)); rows sum to 1."""
+        return self.__biome_share
+
+    @property
     def seeds(self) -> np.ndarray:
         return self.__seeds
 
@@ -228,6 +241,8 @@ class RegionManager(MapPlugin):
                             owner=self.__owner.astype(np.int16), seeds=self.__seeds.astype(np.float32),
                             is_sea=self.__is_sea, area_km2=self.__area.astype(np.float32),
                             mean_height=self.__mean_height.astype(np.float32), biome=self.__biome.astype(np.int16),
+                            biome_share=self.__biome_share.astype(np.float32),
+                            moisture=self.__moisture.astype(np.float32),
                             vertices=self.__vertices.astype(np.float32), line_offsets=self.__offsets,
                             line_pairs=self.__pairs.astype(np.int16))
         meta = {'params': self.__params,
@@ -247,6 +262,12 @@ class RegionManager(MapPlugin):
         self.__area = d['area_km2'].astype(np.float64)
         self.__mean_height = d['mean_height'].astype(np.float64)
         self.__biome = d['biome'].astype(int)
+        if 'biome_share' in d:
+            self.__biome_share = d['biome_share'].astype(np.float64)
+        else:   # saved before biome shares existed: the dominant biome only
+            self.__biome_share = np.zeros((len(self.__biome), len(Biome)))
+            self.__biome_share[np.arange(len(self.__biome)), self.__biome] = 1.0
+        self.__moisture = d['moisture'].astype(np.float64) if 'moisture' in d else np.full(len(self.__biome), -1.0)
         self.__vertices = d['vertices'].astype(np.float64)
         self.__offsets = d['line_offsets'].astype(np.int64)
         self.__pairs = d['line_pairs'].astype(int).reshape(-1, 2)
@@ -356,14 +377,36 @@ class RegionManager(MapPlugin):
         self.__is_sea = ~land[all_seed_nodes]
         self.__area = counts * (4 * np.pi * PLANET_RADIUS_KM ** 2 / len(mesh))
         self.__mean_height = np.bincount(owner, weights=heights, minlength=n_reg) / np.maximum(counts, 1)
-        lat = _latitude(mesh)
-        biomes = _classify(heights, _temperature_index(lat, heights), _precipitation_index(lat, heights))
-        n_b = int(biomes.max()) + 1
-        self.__biome = np.bincount(owner * n_b + biomes, minlength=n_reg * n_b).reshape(n_reg, n_b).argmax(axis=1)
+        self.update_biomes(heights)
 
         # ---- vector borders
         self.__extract_borders(mesh, owner)
         self.__log(f'borders: {len(self.__pairs)} polylines, {len(self.__vertices)} vertices')
+
+    def update_biomes(self, heights: np.ndarray | None = None):
+        """
+        (Re)computes biome, biome_share and moisture of every region from the world's altitudes and
+        the moisture field of its biomes plugin (if any), leaving the regions themselves untouched.
+        Call it after changing the biome model or building the moisture field, then save.
+        ``heights`` are the mesh altitudes, computed from the world when not given.
+        """
+        world = self.__world
+        owner = self.__owner.astype(np.int64)
+        n_reg = len(self.__seeds)
+        mesh = fibonacci_sphere(len(owner))
+        if heights is None:
+            heights = _chunked(world.point_height, mesh)
+        bio = world.get_plugin('biomes') if hasattr(world, 'get_plugin') else None
+        moisture = bio.moisture_at(mesh) if bio is not None and hasattr(bio, 'moisture_at') else None
+        lat = _latitude(mesh)
+        biomes = _classify(heights, _temperature_index(lat, heights), _precipitation_index(lat, heights, moisture))
+        n_b = len(Biome)
+        per_biome = np.bincount(owner * n_b + biomes, minlength=n_reg * n_b).reshape(n_reg, n_b)
+        self.__biome = per_biome.argmax(axis=1)
+        self.__biome_share = per_biome / np.maximum(per_biome.sum(axis=1, keepdims=True), 1)
+        counts = np.maximum(np.bincount(owner, minlength=n_reg), 1)
+        self.__moisture = (np.bincount(owner, weights=moisture, minlength=n_reg) / counts
+                           if moisture is not None else np.full(n_reg, -1.0))
 
     @staticmethod
     def __river_mask(world, tree: cKDTree, n: int):

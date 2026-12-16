@@ -1,9 +1,10 @@
 {
   "id": "maikan",
   "name": "Maikan",
-  "description": "The Maikan group is a group that supposedly evolved in the savannas of Maiko continent and then spread across the whole globe. They're 1.5-1.8 meters tall, have slim bodies. Their skin and hair color varies from a specie to another. They prefer living in plains, near to water bodies or near the sea, but are found almost everywhere.",
-  "origin": "the savannas of Maiko continent",
+  "description": "The Maikan group is a group that supposedly evolved in the grasslands of Maiko subcontinent. During the Ancient Era they first spread in the Azuria continent and subsequently in the Paoka continent through the iced sea. Later, some navigator tribes from southern Paoka managed to cross the relatively small tract of ocean between their homes and Ezar, starting to spread on that continent as well. Rofir and Nalan were the last ones to be reached. When the Naks arrived on the planet, various species of the Maikan group could be found on all the continents of the planet. They are most numerically abundant group.\nThey're 1.5-1.8 meters tall, have slim bodies. Their skin and hair color varies from a specie to another. They prefer living in plains, near to water bodies or near the sea, but are found almost everywhere.",
+  "origin": "the grasslands of Maiko continent",
   "height": "1.5-1.8 m",
   "build": "slim",
-  "habitat": "plains, near water or the sea; found almost everywhere"
+  "habitat": "Anciently, plains, near lakes or the sea; during the fourth era, they are found almost everywhere",
+  "summary": "Maikan group, found across all the planet"
 }

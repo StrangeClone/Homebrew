@@ -113,3 +113,19 @@ def test_tree_kinds_have_schemas():
         for n in sec["nodes"]:
             walk(n)
     assert real.schema("intros") is not None
+
+
+def test_nation_rows_carry_map_regions(store):
+    folder = store.root / "settings" / "Test" / "data" / "nations"
+    folder.mkdir()
+    (folder / "aurelia.json").write_text(json.dumps({"id": "aurelia", "name": "Aurelia", "kind": "kingdom",
+                                                     "map_regions": [3, 7]}))
+    rows = store.catalog("Test")["nations"]
+    assert rows[0]["map_regions"] == [3, 7]
+    assert "map_regions" not in store.catalog("Test")["items"][0]
+
+
+def test_world_files_refuse_paths_as_settings(store):
+    for bad in ("../..", "..", "Test/../..", "Missing"):
+        with pytest.raises(ValueError):
+            store.world.world_dir(bad)

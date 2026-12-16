@@ -21,14 +21,17 @@ from play_tools import PLAY_TOOLS
 
 INSTRUCTIONS = """Rules engine for the Homebrew RPG. The engine rolls all dice, does all arithmetic and saves all \
 state: never compute modifiers, HP, DCs or outcomes yourself, call a tool and narrate its "summary".
-Start with open_campaign (no id lists campaigns). Creature ids look like kasaa or bandit#2; groups: party, \
+Start with open_campaign (no id lists campaigns): it starts a session and returns a brief of the story so far. \
+Keep the story memory up to date with story: mark beats and encounters as they happen, record NPC, faction, \
+thread and fact changes, recall details on demand, and end_session with a short recap. Creature ids look like kasaa or bandit#2; groups: party, \
 encounter, all. Fights: encounter(start) -> on each turn attack / cast_spell / check -> encounter(next) -> \
 encounter(end). Use adjust for narrative damage, healing and conditions, rest for rests, clock for time, \
 lookup for rules. A result with needs_ruling means the rules don't define it: decide, then repeat the call \
 with the ruling (e.g. attack damage="1d6"). did_you_mean lists close names."""
 
-AUTHOR_NOTE = """ Author tools: new_campaign, create_creature, instantiate_template, party, award_xp, \
-advance, learn_spell, undo, validate, roll."""
+AUTHOR_NOTE = """ Author tools: new_campaign, adventure (plan, activate and close adventures: close one after \
+a session ends with the adventure over), create_creature, instantiate_template, party, award_xp, advance, \
+learn_spell, undo, validate, roll."""
 
 
 def build_server(profile: str = "play"):

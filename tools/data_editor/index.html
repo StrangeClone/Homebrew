@@ -128,9 +128,35 @@ nav .section { padding: 12px 14px 4px; font-size: 11px; text-transform: uppercas
 .globe .glabel { position: absolute; left: 12px; bottom: 8px; font-size: 12px; color: #c9c2b6; pointer-events: none; }
 .globe .gmsg { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 20px; text-align: center; color: #e8e2d6; font-size: 14px; }
 .globe .gmsg.bad { color: #ffb4a8; }
-.globe .gbtn { position: absolute; right: 10px; top: 10px; background: rgba(20,24,34,.8); color: #e8e2d6; border-color: #3a4256; }
+.globe .gbtns { position: absolute; right: 10px; top: 10px; display: flex; gap: 6px; }
+.globe .gbtn { background: rgba(20,24,34,.8); color: #e8e2d6; border-color: #3a4256; }
 .globe .gbtn.on { background: var(--accent); border-color: var(--accent); color: #fff; }
 .globe .gbtn:disabled { opacity: .6; cursor: default; }
+dialog.picker { max-width: 1200px; width: 94vw; padding: 14px 16px; }
+.picker .pk-head { display: flex; align-items: baseline; gap: 14px; margin-bottom: 8px; }
+.picker .pk-head h3 { margin: 0; font-family: Georgia, serif; }
+.picker .pk-main { display: grid; grid-template-columns: 1fr 300px; gap: 14px; }
+.picker .globe { margin: 0; }
+.picker .globe canvas { cursor: pointer; }
+.picker .globe canvas.dragging { cursor: grabbing; }
+.picker .pk-status { min-height: 20px; font-size: 13px; color: var(--muted); padding: 4px 2px; }
+.picker .pk-status.bad { color: var(--bad); }
+.picker .pk-side { display: flex; flex-direction: column; min-height: 0; max-height: min(70vh, 640px); }
+.picker .pk-total { font-weight: 600; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+.picker .pk-list { overflow: auto; flex: 1; }
+.picker .pk-item { display: flex; align-items: center; gap: 6px; padding: 3px 0; font-size: 13px; }
+.picker .pk-item a { flex: 1; cursor: pointer; color: var(--ink); }
+.picker .pk-item a:hover { color: var(--accent); text-decoration: underline; }
+.picker .pk-warn { color: var(--warn); font-size: 12px; }
+.maprow { display: flex; align-items: center; gap: 10px; }
+.biomes { margin: 8px 0 4px; max-width: 560px; }
+.biomes .bm-bar { display: flex; height: 16px; border-radius: 4px; overflow: hidden; border: 1px solid var(--line); }
+.biomes .bm-bar span { display: block; height: 100%; }
+.biomes .bm-legend { border-collapse: collapse; margin-top: 6px; font-size: 13px; }
+.biomes .bm-legend td { padding: 1px 10px 1px 0; }
+.biomes .bm-legend td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.biomes .bm-legend i { display: inline-block; width: 11px; height: 11px; border-radius: 2px; vertical-align: -1px; }
+.bm-title { margin: 12px 0 0; font-size: 13px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
 </style>
 </head>
 <body>
@@ -704,12 +730,15 @@ function fieldFor(schema, root, path, value, required, key, parentSchema) {
   const lab = typeof key === "number" ? null : h("label", {title: s.description || ""},
     title, required ? h("span", {class: "req"}, " *") : null,
     s.description ? h("span", {class: "help"}, s.description.length > 110 ? s.description.slice(0, 107) + "…" : s.description) : null,
-    !required && value !== undefined && (t === "object" || t === "array" || t === "variants" || t === "any")
+    !required && value !== undefined && !isMapRegions(path) && (t === "object" || t === "array" || t === "variants" || t === "any")
       ? h("button", {class: "link small", title: "Remove this field", onclick: () => setAt(path, undefined, true)}, "remove") : null);
   return h("div", {class: "field", "data-path": path.join(".")}, lab, widget(s, root, path, value, required, key));
 }
 
+function isMapRegions(path) { return S.cur && S.cur.kind === "nations" && path.length === 1 && path[0] === "map_regions"; }
+
 function widget(s, root, path, value, required, key) {
+  if (isMapRegions(path)) return mapRegionsWidget(path, value);
   const t = mainType(s);
   const lastKey = typeof key === "number" ? String(path[path.length - 2] ?? "") : key;
   if (t === "enum") {
@@ -783,7 +812,7 @@ function objectWidget(s, root, path, value) {
     const ps = resolve(props[k], root); const t = mainType(ps);
     const present = value[k] !== undefined;
     const complex = ["object", "array", "variants", "any"].includes(t);
-    if (complex && !present && !req.has(k)) { missing.push(k); continue; }
+    if (complex && !present && !req.has(k) && !isMapRegions([...path, k])) { missing.push(k); continue; }
     if (complex && !present && req.has(k)) value[k] = skeleton(ps, root);
     wrap.append(fieldFor(props[k], root, [...path, k], value[k], req.has(k), k, s));
   }
@@ -1075,13 +1104,13 @@ const READERS = {
   },
   nations(d) {
     const regions = visible("regions").filter(r => r.group === d.id);
-    return {sub: cap1(human(d.kind)), used: ["kind", "capital", "government", "ruler", "population", "species", "religion", "languages", "founded", "fallen",
+    return {sub: cap1(human(d.kind)), used: ["kind", "capital", "map_regions", "government", "ruler", "population", "species", "religion", "languages", "founded", "fallen",
         "description", "history", "culture", "economy", "military", "relations", "related"],
       blocks: [stats(stat("Capital", d.capital ? ref(d.capital, "places") : null), stat("Government", d.government), stat("Ruler", d.ruler),
           stat("Population", d.population), stat("Species", (d.species || []).length ? refs(d.species, "species") : null),
           stat("Religion", (d.religion || []).length ? refs(d.religion) : null), stat("Languages", (d.languages || []).join(", ")),
           stat("Founded", d.founded), stat("Fallen", d.fallen)),
-        sec(null, d.description), sec("History", d.history), sec("Culture", d.culture), sec("Economy", d.economy),
+        sec(null, d.description), territoryBlock(d), sec("History", d.history), sec("Culture", d.culture), sec("Economy", d.economy),
         sec("Military", d.military), sec("Relations", d.relations),
         stats(stat("Regions", regions.length ? regions.flatMap((r, i) => [i ? ", " : "", ref(r.id, "regions")]) : null),
           stat("See also", (d.related || []).length ? refs(d.related) : null))]};
@@ -1138,12 +1167,19 @@ const READERS = {
 // A textured sphere in plain WebGL: no library, nothing to download. The texture is the saved world's
 // altitude map (equirectangular, north up), rendered by mcp_servers/fantasy_maps/texture.py.
 // Sphere coordinates match WorldManager.coordinates_to_point: x = cos(lat)·sin(lon), y = sin(lat), z = cos(lat)·cos(lon).
-function globeBlock() {
-  const canvas = h("canvas");
-  const msg = h("div", {class: "gmsg"}, "Rendering the world map… (the first time takes a few seconds)");
-  const regBtn = h("button", {class: "gbtn", title: "Show or hide the region borders"}, "Regions");
-  const box = h("div", {class: "globe"}, canvas, msg, regBtn, h("div", {class: "glabel"}, "Drag to rotate · scroll to zoom · double-click to reset"));
-  const fail = text => { msg.className = "gmsg bad"; msg.textContent = text; };
+// Four texture units: 0 altitudes, 1 region borders (transparent overlay), 2 a tint of chosen regions,
+// 3 biomes (transparent overlay, sea clear).
+// opts: {height: CSS height, spin: slow auto-rotation, regions: "button" | "on" | "off", biomes: "button" | "off",
+//        hint: label text, onReady(globe), onPick(lat, lon, event), onHover(lat, lon | null)}
+// globe (passed to onReady): {setTint(ImageData), flyTo(lat, lon)}
+function globeBlock(opts = {}) {
+  const o = {height: "420px", spin: true, regions: "button", hint: "Drag to rotate · scroll to zoom · double-click to reset", ...opts};
+  const canvas = h("canvas", {style: `height:${o.height}`});
+  const msg = h("div", {class: "gmsg"}, "Rendering the world map… (the first time takes a minute)");
+  const regBtn = o.regions === "button" ? h("button", {class: "gbtn", title: "Show or hide the region borders"}, "Regions") : null;
+  const bioBtn = (o.biomes || "button") === "button" ? h("button", {class: "gbtn", title: "Show or hide the biomes"}, "Biomes") : null;
+  const box = h("div", {class: "globe"}, canvas, msg, h("div", {class: "gbtns"}, bioBtn, regBtn), h("div", {class: "glabel"}, o.hint));
+  const fail = text => { msg.className = "gmsg bad"; msg.textContent = text; box.append(msg); };
   const gl = canvas.getContext("webgl", {antialias: true});
   if (!gl) { fail("This browser can't show 3D graphics (WebGL is off)."); return box; }
 
@@ -1153,10 +1189,13 @@ function globeBlock() {
     attribute vec3 aPos; attribute vec2 aUv; uniform mat4 uModel; uniform mat4 uProj; uniform float uDist; varying vec2 vUv; varying vec3 vNormal;
     void main() { vUv = aUv; vNormal = mat3(uModel) * aPos; gl_Position = uProj * (uModel * vec4(aPos, 1.0) - vec4(0.0, 0.0, uDist, 0.0)); }`));
   gl.attachShader(prog, shader(gl.FRAGMENT_SHADER, `
-    precision mediump float; uniform sampler2D uTex; uniform sampler2D uReg; uniform float uShow; varying vec2 vUv; varying vec3 vNormal;
+    precision mediump float; uniform sampler2D uTex; uniform sampler2D uReg; uniform sampler2D uSel; uniform sampler2D uBio;
+    uniform float uShow; uniform float uShowBio; varying vec2 vUv; varying vec3 vNormal;
     void main() { float l = 0.35 + 0.65 * max(dot(normalize(vNormal), normalize(vec3(-0.4, 0.5, 1.0))), 0.0);
-                  vec4 r = texture2D(uReg, vUv);
-                  gl_FragColor = vec4(mix(texture2D(uTex, vUv).rgb, r.rgb, r.a * uShow) * l, 1.0); }`));
+                  vec4 s = texture2D(uSel, vUv); vec4 r = texture2D(uReg, vUv); vec4 b = texture2D(uBio, vUv);
+                  vec3 c = mix(texture2D(uTex, vUv).rgb, b.rgb, 0.85 * b.a * uShowBio);
+                  c = mix(c, s.rgb, s.a * (1.0 - 0.7 * uShowBio));   // keep the chosen regions' tint faint over biomes
+                  gl_FragColor = vec4(mix(c, r.rgb, r.a * uShow) * l, 1.0); }`));
   gl.linkProgram(prog);
   if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) { fail("Couldn't set up the 3D view: " + gl.getProgramInfoLog(prog)); return box; }
 
@@ -1186,61 +1225,101 @@ function globeBlock() {
 
   // view state: yaw turns around the poles, pitch tilts them; the globe slowly spins until it is touched
   const START = {yaw: 0, pitch: 0.35, dist: 3.2};
-  let {yaw, pitch, dist} = START, spin = true, drag = null, ready = false;
-  canvas.addEventListener("pointerdown", e => { drag = {x: e.clientX, y: e.clientY}; spin = false; canvas.setPointerCapture(e.pointerId); canvas.classList.add("dragging"); });
+  let {yaw, pitch, dist} = START, spin = o.spin, drag = null, ready = false, fly = null, shown = false;
+  // the point of the sphere under the mouse, as {lat, lon} in radians, or null (inverse of the matrices in frame())
+  const pick = (clientX, clientY) => {
+    const rect = canvas.getBoundingClientRect();
+    const f = 1 / Math.tan(20 * Math.PI / 180);
+    const dx = (2 * (clientX - rect.left) / rect.width - 1) * rect.width / rect.height / f;
+    const dy = (1 - 2 * (clientY - rect.top) / rect.height) / f;
+    const n = Math.hypot(dx, dy, 1), d = [dx / n, dy / n, -1 / n];
+    const b = -d[2] * dist, disc = b * b - (dist * dist - 1);   // ray from the camera, sphere centred at (0, 0, -dist)
+    if (disc < 0) return null;
+    const t = b - Math.sqrt(disc), s = [t * d[0], t * d[1], t * d[2] + dist];
+    const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
+    const p = [cy * s[0] + sp * sy * s[1] - cp * sy * s[2], cp * s[1] + sp * s[2], sy * s[0] - sp * cy * s[1] + cp * cy * s[2]];
+    return {lat: Math.asin(Math.max(-1, Math.min(1, p[1]))), lon: Math.atan2(p[0], p[2])};
+  };
+  canvas.addEventListener("pointerdown", e => { drag = {x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY}; spin = false; fly = null; canvas.setPointerCapture(e.pointerId); canvas.classList.add("dragging"); });
   canvas.addEventListener("pointermove", e => {
-    if (!drag) return;
+    if (!drag) { if (o.onHover && ready) { const p = pick(e.clientX, e.clientY); o.onHover(p && p.lat, p && p.lon); } return; }
     const k = 2.2 / canvas.clientHeight / Math.max(1, 3.2 / dist);
     yaw += (e.clientX - drag.x) * k;
     pitch = Math.max(-1.5, Math.min(1.5, pitch + (e.clientY - drag.y) * k));
-    drag = {x: e.clientX, y: e.clientY};
+    drag.x = e.clientX; drag.y = e.clientY;
   });
-  const endDrag = () => { drag = null; canvas.classList.remove("dragging"); };
+  canvas.addEventListener("pointerleave", () => { if (!drag && o.onHover) o.onHover(null, null); });
+  const endDrag = e => {
+    // a click (no real drag) picks the point under the mouse
+    if (drag && e.type === "pointerup" && o.onPick && ready && Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) < 4) {
+      const p = pick(e.clientX, e.clientY); if (p) o.onPick(p.lat, p.lon, e);
+    }
+    drag = null; canvas.classList.remove("dragging");
+  };
   canvas.addEventListener("pointerup", endDrag); canvas.addEventListener("pointercancel", endDrag);
   canvas.addEventListener("wheel", e => { e.preventDefault(); dist = Math.max(1.35, Math.min(8, dist * Math.exp(e.deltaY * 0.001))); }, {passive: false});
-  canvas.addEventListener("dblclick", () => { ({yaw, pitch, dist} = START); spin = true; });
+  canvas.addEventListener("dblclick", () => { if (o.onPick) return; ({yaw, pitch, dist} = START); spin = o.spin; });
 
   gl.uniform1i(gl.getUniformLocation(prog, "uTex"), 0);
   gl.uniform1i(gl.getUniformLocation(prog, "uReg"), 1);
-  const uShow = gl.getUniformLocation(prog, "uShow");
+  gl.uniform1i(gl.getUniformLocation(prog, "uSel"), 2);
+  gl.uniform1i(gl.getUniformLocation(prog, "uBio"), 3);
+  const uShow = gl.getUniformLocation(prog, "uShow"), uShowBio = gl.getUniformLocation(prog, "uShowBio");
+  const textures = [0, 1, 2, 3].map(unit => {
+    // until something is loaded, every unit holds one transparent pixel
+    gl.activeTexture(gl.TEXTURE0 + unit); const tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+    return tex;
+  });
   const makeTexture = (unit, img, format) => {
     gl.activeTexture(gl.TEXTURE0 + unit);
-    const tex = gl.createTexture();
-    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.bindTexture(gl.TEXTURE_2D, textures[unit]);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
     gl.texImage2D(gl.TEXTURE_2D, 0, format, format, gl.UNSIGNED_BYTE, img);
     gl.generateMipmap(gl.TEXTURE_2D);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
   };
-  // until the overlay is loaded, unit 1 holds one transparent pixel
-  gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
-  const fetchImage = async path => {
-    const res = await fetch(path + "?setting=" + encodeURIComponent(S.setting), {cache: "no-store"});
-    if (!res.ok) { let t = res.statusText; try { t = (await res.json()).error || t; } catch (_) {} throw new Error(t); }
-    return createImageBitmap(await res.blob(), {premultiplyAlpha: "none"});
-  };
-  let showRegions = localStorage.getItem("hb.globeRegions") === "1", regionsLoaded = false;
+  let showRegions = o.regions === "on" || (o.regions === "button" && localStorage.getItem("hb.globeRegions") === "1"), regionsLoaded = false;
   const setRegions = async on => {
-    showRegions = on; localStorage.setItem("hb.globeRegions", on ? "1" : "0");
-    regBtn.classList.toggle("on", on);
+    showRegions = on;
+    if (regBtn) { localStorage.setItem("hb.globeRegions", on ? "1" : "0"); regBtn.classList.toggle("on", on); }
     if (!on || regionsLoaded) return;
-    regBtn.disabled = true; regBtn.textContent = "Regions…";
-    try { makeTexture(1, await fetchImage("/api/world/regions"), gl.RGBA); regionsLoaded = true; regBtn.textContent = "Regions"; }
-    catch (e) { showRegions = false; regBtn.classList.remove("on"); regBtn.textContent = "No regions"; regBtn.title = e.message; }
-    finally { regBtn.disabled = false; }
+    if (regBtn) { regBtn.disabled = true; regBtn.textContent = "Regions…"; }
+    try { makeTexture(1, await fetchWorldImage("/api/world/regions"), gl.RGBA); regionsLoaded = true; if (regBtn) regBtn.textContent = "Regions"; }
+    catch (e) { showRegions = false; if (regBtn) { regBtn.classList.remove("on"); regBtn.textContent = "No regions"; regBtn.title = e.message; } }
+    finally { if (regBtn) regBtn.disabled = false; }
   };
-  regBtn.addEventListener("click", () => setRegions(!showRegions));
+  if (regBtn) regBtn.addEventListener("click", () => setRegions(!showRegions));
+  // biomes: a transparent overlay (sea clear) of the biome of every land pixel, rendered by texture.py --biomes
+  let showBiomes = !!bioBtn && localStorage.getItem("hb.globeBiomes") === "1", biomesLoaded = false;
+  const setBiomes = async on => {
+    showBiomes = on;
+    if (bioBtn) { localStorage.setItem("hb.globeBiomes", on ? "1" : "0"); bioBtn.classList.toggle("on", on); }
+    if (!on || biomesLoaded) return;
+    if (bioBtn) { bioBtn.disabled = true; bioBtn.textContent = "Biomes…"; }
+    try { makeTexture(3, await fetchWorldImage("/api/world/biomes"), gl.RGBA); biomesLoaded = true; if (bioBtn) bioBtn.textContent = "Biomes"; }
+    catch (e) { showBiomes = false; if (bioBtn) { bioBtn.classList.remove("on"); bioBtn.textContent = "No biomes"; bioBtn.title = e.message; } }
+    finally { if (bioBtn) bioBtn.disabled = false; }
+  };
+  if (bioBtn) bioBtn.addEventListener("click", () => setBiomes(!showBiomes));
   const uModel = gl.getUniformLocation(prog, "uModel"), uProj = gl.getUniformLocation(prog, "uProj"), uDist = gl.getUniformLocation(prog, "uDist");
   let last = performance.now();
   const frame = now => {
-    if (!canvas.isConnected) return;            // the reader was re-rendered: stop
+    if (canvas.isConnected) shown = true;
+    else if (shown) return;                     // the view was re-rendered or closed: stop
     requestAnimationFrame(frame);
     if (spin) yaw += (now - last) * 0.00008;
+    if (fly) {   // smooth turn towards a point
+      const t = Math.min(1, (now - fly.t0) / 700), e = t * t * (3 - 2 * t);
+      yaw = fly.yaw0 + (fly.yaw1 - fly.yaw0) * e; pitch = fly.pitch0 + (fly.pitch1 - fly.pitch0) * e;
+      if (t === 1) fly = null;
+    }
     last = now;
-    if (!ready) return;
+    if (!ready || !canvas.isConnected) return;
     const w = canvas.clientWidth * devicePixelRatio | 0, hh = canvas.clientHeight * devicePixelRatio | 0;
+    if (!w || !hh) return;
     if (canvas.width !== w || canvas.height !== hh) { canvas.width = w; canvas.height = hh; }
     gl.viewport(0, 0, w, hh);
     gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
@@ -1252,18 +1331,214 @@ function globeBlock() {
     gl.uniformMatrix4fv(uProj, false, [f * hh / w, 0, 0, 0, 0, f, 0, 0, 0, 0, (fa + n) / (n - fa), -1, 0, 0, 2 * fa * n / (n - fa), 0]);
     gl.uniform1f(uDist, dist);
     gl.uniform1f(uShow, showRegions && regionsLoaded ? 1 : 0);
+    gl.uniform1f(uShowBio, showBiomes && biomesLoaded ? 1 : 0);
     gl.drawElements(gl.TRIANGLES, idx.length, gl.UNSIGNED_SHORT, 0);
   };
   requestAnimationFrame(frame);
 
+  const globe = {
+    setTint: image => makeTexture(2, image, gl.RGBA),
+    // turn the globe so that (lat, lon), in radians, faces the camera: yaw = -lon, pitch = lat
+    flyTo: (lat, lon, zoom) => {
+      spin = false;
+      let target = -lon; while (target - yaw > Math.PI) target -= 2 * Math.PI; while (target - yaw < -Math.PI) target += 2 * Math.PI;
+      fly = {t0: performance.now(), yaw0: yaw, yaw1: target, pitch0: pitch, pitch1: Math.max(-1.5, Math.min(1.5, lat))};
+      if (zoom) dist = zoom;
+    },
+  };
   (async () => {
     try {
-      makeTexture(0, await fetchImage("/api/world/texture"), gl.RGB);
+      makeTexture(0, await fetchWorldImage("/api/world/texture"), gl.RGB);
       ready = true; msg.remove();
       if (showRegions) setRegions(true);
+      if (showBiomes) setBiomes(true);
+      if (o.onReady) o.onReady(globe);
     } catch (e) { fail("Couldn't show the world map: " + e.message); }
   })();
   return box;
+}
+
+async function fetchWorldImage(path) {
+  const res = await fetch(path + "?setting=" + encodeURIComponent(S.setting), {cache: "no-store"});
+  if (!res.ok) { let t = res.statusText; try { t = (await res.json()).error || t; } catch (_) {} throw new Error(t); }
+  return createImageBitmap(await res.blob(), {premultiplyAlpha: "none", colorSpaceConversion: "none"});
+}
+
+// ------------------------------------------------------------------------------------------- map regions
+// The provinces built by the regions plugin (settings/<S>/world/plugins/regions). A nation lists the ones
+// that make up its territory in "map_regions". The browser gets, once per setting, a map of region ids
+// (region_ids.png: RGB = id + 1) and the list of regions, so the region under the mouse is found locally.
+const REGION_MAPS = {};
+function regionMap() {
+  const key = S.setting;
+  if (!REGION_MAPS[key]) REGION_MAPS[key] = (async () => {
+    const [info, img] = await Promise.all([api("/api/world/region_info?setting=" + encodeURIComponent(key)), fetchWorldImage("/api/world/region_ids")]);
+    const c = document.createElement("canvas"); c.width = img.width; c.height = img.height;
+    const ctx = c.getContext("2d", {willReadFrequently: true});
+    ctx.drawImage(img, 0, 0);
+    const px = ctx.getImageData(0, 0, img.width, img.height).data;
+    const ids = new Int32Array(img.width * img.height);
+    for (let i = 0; i < ids.length; i++) ids[i] = (px[4 * i] << 16 | px[4 * i + 1] << 8 | px[4 * i + 2]) - 1;
+    const W = img.width, H = img.height;
+    return {
+      W, H, ids, regions: info.regions, colours: info.biome_colours || {},
+      at(lat, lon) {   // radians -> region id (or -1)
+        if (lat === null || lat === undefined) return -1;
+        const col = Math.min(W - 1, Math.floor((lon + Math.PI) / (2 * Math.PI) * W));
+        const row = Math.min(H - 1, Math.max(0, Math.floor((Math.PI / 2 - lat) / Math.PI * H)));
+        return ids[row * W + col];
+      },
+      // RGBA tint of the whole map: colourOf(id) -> [r, g, b, a] or null
+      tint(colourOf) {
+        const lut = new Uint32Array(info.regions.length + 1);   // little-endian RGBA packed
+        const view = new DataView(lut.buffer);
+        info.regions.forEach(r => { const col = colourOf(r.id); if (col) col.forEach((v, k) => view.setUint8(4 * (r.id + 1) + k, v)); });
+        const out = new ImageData(W, H), o32 = new Uint32Array(out.data.buffer);
+        for (let i = 0; i < ids.length; i++) o32[i] = lut[ids[i] + 1];
+        return out;
+      },
+    };
+  })().catch(e => { delete REGION_MAPS[key]; throw e; });
+  return REGION_MAPS[key];
+}
+const fmtKm2 = a => Math.round(a).toLocaleString("en-US") + " km²";
+const regionLabel = r => `#${r.id} · ${human(r.biome)} · ${fmtKm2(r.area_km2)}`;
+const toRad = d => d * Math.PI / 180;
+
+// map region id -> [{id, name}] of the nations (other than `except`) that list it, as the setting sees them.
+// Continents and nations are separate levels: a region can be in one continent and one nation without a clash.
+const isContinent = kind => kind === "continent";
+function regionClaims(except, kind) {
+  const claims = {};
+  for (const r of visible("nations")) {
+    if (r.id === except || r.overridden || isContinent(r.group) !== isContinent(kind)) continue;
+    for (const id of r.map_regions || []) (claims[id] = claims[id] || []).push(r);
+  }
+  return claims;
+}
+
+const TINT = {mine: [214, 112, 38, 150], other: [70, 80, 110, 120], hover: [255, 255, 255, 90], hoverMine: [255, 170, 90, 190]};
+
+// The dialog where a nation's regions are chosen: click a land region to add it, click again to remove it.
+function openRegionPicker(nation, current, done) {
+  const chosen = new Set(current || []), claims = regionClaims(nation.id, nation.kind);
+  let map = null, globe = null, hover = -1;
+  const status = h("div", {class: "pk-status"}, "Loading the regions…");
+  const list = h("div", {class: "pk-list"});
+  const total = h("div", {class: "pk-total"});
+  const redraw = () => {
+    if (!map || !globe) return;
+    const hov = hover >= 0 && map.regions[hover].kind === "land" ? hover : -1;   // seas can't be chosen: no highlight
+    globe.setTint(map.tint(id => id === hov ? (chosen.has(id) ? TINT.hoverMine : TINT.hover)
+      : chosen.has(id) ? TINT.mine : claims[id] ? TINT.other : null));
+  };
+  const refreshList = () => {
+    if (!map) return;
+    const rs = [...chosen].map(id => map.regions[id]).filter(Boolean).sort((a, b) => b.area_km2 - a.area_km2);
+    total.textContent = rs.length ? `${plural(rs.length, "region")} · ${fmtKm2(rs.reduce((a, r) => a + r.area_km2, 0))}` : "No regions yet: click on the land to add them.";
+    list.replaceChildren(...rs.map(r => h("div", {class: "pk-item"},
+      h("a", {title: "Show it on the globe", onclick: () => globe && globe.flyTo(toRad(r.lat), toRad(r.lon))}, regionLabel(r)),
+      claims[r.id] ? h("span", {class: "pk-warn", title: "Also listed by " + claims[r.id].map(n => n.name).join(", ")}, " ⚠ shared") : null,
+      h("button", {class: "small danger", title: "Remove", onclick: () => { chosen.delete(r.id); refreshList(); redraw(); }}, "✕"))));
+  };
+  const describe = id => {
+    if (id < 0 || !map) return "";
+    const r = map.regions[id];
+    if (r.kind === "sea") return `#${id} · sea · ${fmtKm2(r.area_km2)} (seas can't belong to a nation)`;
+    const by = claims[id] ? " · listed by " + claims[id].map(n => n.name).join(", ") : "";
+    return regionLabel(r) + (chosen.has(id) ? " · in " + (nation.name || "this nation") : "") + by;
+  };
+  const view = globeBlock({height: "min(70vh, 640px)", spin: false, regions: "on",
+    hint: "Click a region to add or remove it · drag to rotate · scroll to zoom",
+    onReady: g => { globe = g; redraw(); flyToChosen(); },
+    onHover: (lat, lon) => {
+      const id = map ? map.at(lat, lon) : -1;
+      if (id === hover) return;
+      hover = id; status.textContent = describe(id) || " "; redraw();
+    },
+    onPick: (lat, lon) => {
+      if (!map) return;
+      const id = map.at(lat, lon); if (id < 0) return;
+      if (map.regions[id].kind === "sea") { status.textContent = describe(id); return; }
+      chosen.has(id) ? chosen.delete(id) : chosen.add(id);
+      status.textContent = describe(id); refreshList(); redraw();
+    }});
+  const flyToChosen = () => {
+    if (!map || !globe || !chosen.size) return;
+    let x = 0, y = 0, z = 0;
+    for (const id of chosen) { const r = map.regions[id]; if (!r) continue; const la = toRad(r.lat), lo = toRad(r.lon);
+      x += Math.cos(la) * Math.sin(lo); y += Math.sin(la); z += Math.cos(la) * Math.cos(lo); }
+    globe.flyTo(Math.atan2(y, Math.hypot(x, z)), Math.atan2(x, z), 2.2);
+  };
+  const dlg = h("dialog", {class: "picker"},
+    h("div", {class: "pk-head"}, h("h3", {}, "Territory of " + (nation.name || nation.id || "this nation")),
+      h("span", {class: "muted"}, "Orange: chosen · blue-grey: listed by another " + (isContinent(nation.kind) ? "continent" : "nation"))),
+    h("div", {class: "pk-main"}, h("div", {class: "pk-globe"}, view, status), h("div", {class: "pk-side"}, total, list)),
+    h("div", {class: "actions"},
+      h("button", {onclick: () => dlg.close()}, "Cancel"),
+      h("button", {class: "primary", onclick: () => { done([...chosen].sort((a, b) => a - b)); dlg.close(); }}, "Done")));
+  dlg.addEventListener("close", () => dlg.remove());
+  document.body.append(dlg);
+  dlg.showModal();
+  regionMap().then(m => { map = m; status.textContent = " "; refreshList(); redraw(); flyToChosen(); })
+    .catch(e => { status.textContent = "Couldn't load the regions: " + e.message; status.classList.add("bad"); });
+}
+
+// Form widget of a nation's "map_regions": a summary and the button that opens the picker.
+function mapRegionsWidget(path, value) {
+  const ids = Array.isArray(value) ? value : [];
+  const summary = h("span", {class: "muted"}, ids.length ? plural(ids.length, "region") : "none yet");
+  const chartBox = h("div", {});
+  if (ids.length) regionMap().then(m => {
+    const area = ids.reduce((a, id) => a + (m.regions[id] ? m.regions[id].area_km2 : 0), 0);
+    summary.textContent = `${plural(ids.length, "region")} · ${fmtKm2(area)}`;
+    if (ids.length > 1) chartBox.replaceChildren(biomeChart(m, ids) || "");
+  }).catch(() => {});
+  return h("div", {}, h("div", {class: "maprow"}, summary,
+    h("button", {class: "small", onclick: () => openRegionPicker(S.cur.data, ids, chosen => setAt(path, chosen.length ? chosen : undefined, true))},
+      "Choose on the globe…"),
+    ids.length ? h("button", {class: "link small", onclick: () => setAt(path, undefined, true)}, "clear") : null), chartBox);
+}
+
+// Share of each biome in a set of regions, weighted by area: a stacked bar and a sorted legend.
+// Uses the biome mix of every region (region_info.json "biomes"); older files only have the main biome.
+function biomeChart(map, ids) {
+  const total = {}; let area = 0;
+  for (const id of ids) {
+    const r = map.regions[id]; if (!r) continue;
+    area += r.area_km2;
+    for (const [b, f] of Object.entries(r.biomes || {[r.biome]: 1})) total[b] = (total[b] || 0) + f * r.area_km2;
+  }
+  if (!area) return null;
+  const rows = Object.entries(total).map(([b, a]) => ({b, a, p: a / area})).filter(x => x.p >= 0.001).sort((x, y) => y.a - x.a);
+  const colour = b => { const c = (map.colours || {})[b] || [150, 150, 150]; return `rgb(${c.join(",")})`; };
+  const pct = p => (p >= 0.1 ? Math.round(p * 100) : (p * 100).toFixed(1)) + "%";
+  return h("div", {class: "biomes"},
+    h("div", {class: "bm-bar"}, rows.map(x => h("span", {style: `width:${x.p * 100}%;background:${colour(x.b)}`, title: `${cap1(human(x.b))}: ${pct(x.p)}`}))),
+    h("table", {class: "bm-legend"}, h("tbody", {}, rows.map(x => h("tr", {},
+      h("td", {}, h("i", {style: `background:${colour(x.b)}`})), h("td", {}, cap1(human(x.b))),
+      h("td", {class: "num"}, pct(x.p)), h("td", {class: "num muted"}, fmtKm2(x.a)))))));
+}
+
+// Read view of a nation's territory: the globe with its regions tinted.
+function territoryBlock(d) {
+  const ids = d.map_regions || [];
+  if (!ids.length) return null;
+  const mine = new Set(ids), area = h("span", {}, plural(ids.length, "region")), chartBox = h("div", {});
+  const view = globeBlock({height: "360px", spin: false, regions: "button", hint: "Drag to rotate · scroll to zoom",
+    onReady: async g => {
+      try {
+        const m = await regionMap();
+        g.setTint(m.tint(id => mine.has(id) ? TINT.mine : null));
+        let x = 0, y = 0, z = 0;
+        ids.forEach(id => { const r = m.regions[id]; if (!r) return; const la = toRad(r.lat), lo = toRad(r.lon);
+          x += Math.cos(la) * Math.sin(lo); y += Math.sin(la); z += Math.cos(la) * Math.cos(lo); });
+        g.flyTo(Math.atan2(y, Math.hypot(x, z)), Math.atan2(x, z), 2.4);
+        area.textContent = `${plural(ids.length, "region")} · ${fmtKm2(ids.reduce((a, id) => a + (m.regions[id] ? m.regions[id].area_km2 : 0), 0))}`;
+        if (ids.length > 1) chartBox.replaceChildren(h("h4", {class: "bm-title"}, "Biomes"), biomeChart(m, ids) || "");
+      } catch (e) { area.textContent = plural(ids.length, "region") + " (couldn't load the map regions: " + e.message + ")"; }
+    }});
+  return sec("Territory", h("div", {}, h("div", {class: "muted"}, area), view, chartBox));
 }
 
 function renderRead(body, schema) {

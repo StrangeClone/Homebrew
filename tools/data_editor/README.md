@@ -106,12 +106,21 @@ The **Regions** button on the globe shows or hides the region borders (provinces
 when the world has regions saved in `world/plugins/regions/`. They are drawn as a transparent layer,
 `world/regions.png`, rendered the same way the first time and whenever the regions change.
 
+**A nation's territory.** In a nation's Form view, **Map regions** → **Choose on the globe…** opens the
+globe in a window: click a land region to add it to the nation, click it again to remove it (seas can't be
+chosen). Regions already listed by another nation are tinted blue-grey and marked as shared in the list on
+the right; click a region in that list to turn the globe towards it. **Done** writes the region ids to the
+nation's `map_regions`, and its Read view then shows the territory on the globe. To find the region under
+the mouse, the editor renders once `world/region_ids.png` (the region id of every pixel) and
+`world/region_info.json` (kind, area, biome and centre of every region). The ids are those of the saved
+regions: if the regions are built again, the nations' `map_regions` must be chosen again.
+
 ## Lore schemas
 
 | Category | Schema | Main fields |
 | --- | --- | --- |
 | Introductions | `intro.schema.json` | id = category key, title, summary, body, sections, see also |
-| Nations & areas | `nation.schema.json` | kind (empire, kingdom, tribe, wilderness...), capital, government, ruler, population, species, religion, languages, founded/fallen, history, culture, economy, military, relations |
+| Nations & areas | `nation.schema.json` | kind (empire, kingdom, tribe, wilderness...), capital, map regions, government, ruler, population, species, religion, languages, founded/fallen, history, culture, economy, military, relations |
 | Regions | `region.schema.json` | nation, terrain, climate, notable features, inhabitants, dangers, resources |
 | Cities & places | `place.schema.json` | kind (city, village, ruin, dungeon...), region, population, ruler, points of interest, people, rumors |
 | Species groups | `species_group.schema.json` | origin, height, build, habitat, description |

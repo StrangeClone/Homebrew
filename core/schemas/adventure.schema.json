@@ -1,0 +1,397 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://homebrew.local/schemas/adventure.schema.json",
+  "title": "Adventure",
+  "description": "One adventure of a campaign (campaigns/<id>/adventures/<id>.json). Its fields follow the sections of the adventure-creator skill. Written with the rules_engine adventure tool; status, started, ended, end_signal and outcome are set by the engine.",
+  "type": "object",
+  "required": [
+    "id",
+    "title",
+    "premise",
+    "hook",
+    "beats",
+    "win"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "storyId": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9_#-]{0,63}$",
+      "description": "Lower-case id: letters, digits, '-', '_' (NPC ids may be creature ids like bandit#1)."
+    },
+    "clock": {
+      "type": "object",
+      "required": [
+        "year",
+        "month",
+        "day",
+        "minute"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "year": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "month": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "day": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "minute": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "description": "In-game date (as campaign.json clock)."
+    }
+  },
+  "properties": {
+    "id": {
+      "$ref": "#/$defs/storyId"
+    },
+    "title": {
+      "type": "string",
+      "maxLength": 120
+    },
+    "status": {
+      "enum": [
+        "planned",
+        "active",
+        "ending",
+        "completed",
+        "failed",
+        "abandoned"
+      ],
+      "description": "planned -> active -> (ending, when play signals the end) -> completed / failed / abandoned."
+    },
+    "premise": {
+      "type": "string",
+      "maxLength": 300,
+      "description": "The central conflict in one or two sentences (Overview)."
+    },
+    "tone": {
+      "type": "string",
+      "maxLength": 120
+    },
+    "recommended_party": {
+      "type": "string",
+      "maxLength": 200
+    },
+    "estimated_sessions": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "place": {
+      "type": "string",
+      "maxLength": 800,
+      "description": "Setting detail: the primary place(s)."
+    },
+    "time": {
+      "type": "string",
+      "maxLength": 300,
+      "description": "Setting detail: when it takes place."
+    },
+    "hook": {
+      "type": "string",
+      "maxLength": 600,
+      "description": "How the party gets involved."
+    },
+    "beats": {
+      "type": "array",
+      "description": "Story beats in order: rising action, climax, resolution.",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "text"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "$ref": "#/$defs/storyId"
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 300
+          },
+          "kind": {
+            "enum": [
+              "rising",
+              "climax",
+              "resolution",
+              "improvised",
+              "other"
+            ]
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "done",
+              "skipped"
+            ]
+          }
+        }
+      }
+    },
+    "win": {
+      "type": "object",
+      "required": [
+        "primary"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "primary": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "secondary": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 200
+          }
+        }
+      }
+    },
+    "lose": {
+      "type": "string",
+      "maxLength": 300,
+      "description": "What failure means and whether the story continues."
+    },
+    "cast": {
+      "type": "array",
+      "description": "NPCs and factions' agents. The id links to story.json cast, where attitude and status live; motivation and secret are this adventure's.",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "$ref": "#/$defs/storyId"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "role": {
+            "type": "string",
+            "maxLength": 40,
+            "description": "ally, antagonist, neutral, unknown..."
+          },
+          "faction": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "motivation": {
+            "type": "string",
+            "maxLength": 300
+          },
+          "secret": {
+            "type": "string",
+            "maxLength": 300
+          },
+          "creature": {
+            "type": "string",
+            "maxLength": 64,
+            "description": "Creature id or template id for stats."
+          }
+        }
+      }
+    },
+    "locations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "$ref": "#/$defs/storyId"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 600
+          },
+          "points_of_interest": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 200
+            }
+          },
+          "connections": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 120
+            }
+          },
+          "map_place": {
+            "type": "string",
+            "maxLength": 64,
+            "description": "Optional id of a place in the setting's map data."
+          }
+        }
+      }
+    },
+    "encounters": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "$ref": "#/$defs/storyId"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "type": {
+            "enum": [
+              "combat",
+              "social",
+              "exploration",
+              "puzzle"
+            ]
+          },
+          "trigger": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 600
+          },
+          "creatures": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 64
+            },
+            "description": "Template or creature ids (instantiate_template makes the instances)."
+          },
+          "dc": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "success": {
+            "type": "string",
+            "maxLength": 300
+          },
+          "failure": {
+            "type": "string",
+            "maxLength": 300
+          },
+          "rewards": {
+            "type": "string",
+            "maxLength": 300
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "success",
+              "failure",
+              "skipped"
+            ]
+          }
+        }
+      }
+    },
+    "rules": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "maxLength": 300
+      },
+      "description": "Adventure-specific house rules."
+    },
+    "gm_notes": {
+      "type": "string",
+      "maxLength": 3000
+    },
+    "appendix": {
+      "type": "string",
+      "maxLength": 6000
+    },
+    "threads": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/storyId"
+      },
+      "description": "Ids of story.json threads this adventure advances."
+    },
+    "follows": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/storyId"
+      },
+      "description": "Ids of adventures this one follows."
+    },
+    "started": {
+      "$ref": "#/$defs/clock"
+    },
+    "ended": {
+      "$ref": "#/$defs/clock"
+    },
+    "end_signal": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "result"
+      ],
+      "properties": {
+        "result": {
+          "enum": [
+            "completed",
+            "failed",
+            "abandoned"
+          ]
+        },
+        "session": {
+          "type": "integer"
+        }
+      },
+      "description": "Set when the play model ends a session saying the adventure is over."
+    },
+    "outcome": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "result",
+        "summary"
+      ],
+      "properties": {
+        "result": {
+          "enum": [
+            "completed",
+            "failed",
+            "abandoned"
+          ]
+        },
+        "summary": {
+          "type": "string",
+          "maxLength": 600
+        }
+      }
+    }
+  }
+}

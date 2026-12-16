@@ -15,9 +15,10 @@ class GeologicalFeature:
         return np.arccos(np.clip(self.positions @ p.T, -1, 1)).min(axis=0)
     
     @staticmethod
-    def points_on_arc(extremes: np.ndarray) -> np.ndarray:
+    def points_on_arc(extremes: np.ndarray, step: float | None = None) -> np.ndarray:
+        """points along the arc between two extremes, at most ```step``` radians apart (default: delta)"""
         alpha = np.arccos(np.clip(extremes[0] @ extremes[1], -1, 1))
-        n_extra_peaks = int(alpha / GeologicalFeature.delta)
+        n_extra_peaks = int(alpha / (step or GeologicalFeature.delta))
 
         a = extremes[0]
         b = extremes[1]
@@ -57,7 +58,7 @@ class MountainRange(GeologicalFeature):
         self.spread = args['spread']
 
         if 'extremes' in args:
-            self.positions = GeologicalFeature.points_on_arc(args['extremes'])
+            self.positions = GeologicalFeature.points_on_arc(args['extremes'], args.get('step'))
         else:
             self.positions = args['positions']
 
@@ -86,11 +87,12 @@ class Subduction(GeologicalFeature):
         
         if 'extremes' in args:
             direction_from_ocean = args['direction_from_ocean']
-            base = GeologicalFeature.points_on_arc(args['extremes'])
+            base = GeologicalFeature.points_on_arc(args['extremes'], args.get('step'))
         
-            self.mounts = base + direction_from_ocean * GeologicalFeature.delta * 2
+            offset = args.get('offset', 2.0)   # distance of mountains and trench from the border, in steps of delta
+            self.mounts = base + direction_from_ocean * GeologicalFeature.delta * offset
             self.mounts /= np.linalg.norm(self.mounts, axis=-1, keepdims=True)
-            self.depths = base - direction_from_ocean * GeologicalFeature.delta * 2
+            self.depths = base - direction_from_ocean * GeologicalFeature.delta * offset
             self.depths /= np.linalg.norm(self.depths, axis=-1, keepdims=True)
         else:
             self.mounts = args['mounts']
