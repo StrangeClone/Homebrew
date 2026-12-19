@@ -1,0 +1,169 @@
+[
+  {
+    "id": "iron_ore",
+    "name": "Iron ore",
+    "kind": "deposit",
+    "source": "mineral",
+    "category": "metal",
+    "summary": "Common ore, found almost everywhere but mostly in hills, mountains and old sedimentary basins.",
+    "description": "The backbone of tools and weapons from the ancient age on. Smelting needs a lot of charcoal, so iron towns grow where ore and forest meet.",
+    "occurrence": {
+      "other_biomes": 1,
+      "biomes": {
+        "ice_cap": 0,
+        "ocean": 0,
+        "deep_ocean": 0
+      },
+      "terrain": {
+        "hills": 3,
+        "mountains": 3,
+        "sedimentary_basin": 3,
+        "old_shield": 2
+      }
+    },
+    "frequency": 0.6,
+    "hidden_chance": 0.1,
+    "workers": 300,
+    "yields": {
+      "iron_ore": 2000
+    },
+    "requires_tech": "ancient",
+    "effects": [
+      {
+        "kind": "military",
+        "text": "Iron weapons and armour for the kingdom's army."
+      }
+    ]
+  },
+  {
+    "id": "silver_lode",
+    "name": "Silver",
+    "kind": "deposit",
+    "source": "mineral",
+    "category": "precious",
+    "summary": "Rare lodes in the mountain belts where plates collide.",
+    "description": "Silver is coin. A silver mine makes a boom town and fills the treasury of whoever holds it.",
+    "occurrence": {
+      "other_biomes": 1,
+      "biomes": {
+        "ice_cap": 0,
+        "ocean": 0,
+        "deep_ocean": 0
+      },
+      "terrain": {
+        "plains": 0.2,
+        "convergent_boundary": 5,
+        "volcanic_belt": 2,
+        "mountains": 1.5
+      },
+      "excludes": [
+        "lake"
+      ]
+    },
+    "frequency": 0.08,
+    "hidden_chance": 0.3,
+    "workers": 400,
+    "yields": {
+      "silver": 2
+    },
+    "requires_tech": "ancient",
+    "effects": [
+      {
+        "kind": "economic",
+        "text": "Coinage: the owner can pay armies and buy what the kingdom lacks."
+      }
+    ]
+  },
+  {
+    "id": "wheat",
+    "name": "Wheat",
+    "kind": "cultivated",
+    "source": "plant",
+    "category": "food",
+    "land_use": "arable",
+    "summary": "The staple grain of temperate plains.",
+    "description": "Sown in autumn or spring on open fields; bread and beer for most of the population where the climate is mild and not too wet.",
+    "occurrence": {
+      "biomes": {
+        "temperate_grassland": 1,
+        "temperate_deciduous_forest": 0.9,
+        "subtropical_shrubland": 0.7,
+        "cold_desert": 0.3,
+        "boreal_forest": 0.3
+      },
+      "other_biomes": 0,
+      "terrain": {
+        "plains": 1.2,
+        "floodplain": 1.3,
+        "hills": 0.8
+      },
+      "excludes": [
+        "mountains"
+      ],
+      "max_slope": 12,
+      "temperature_c": [
+        2,
+        8,
+        18,
+        26
+      ],
+      "rainfall": [
+        0.2,
+        0.35,
+        0.6,
+        0.8
+      ],
+      "irrigation": true
+    },
+    "staple": true,
+    "yields": {
+      "grain": 70
+    },
+    "requires_tech": "ancient"
+  },
+  {
+    "id": "sheep",
+    "name": "Sheep",
+    "kind": "cultivated",
+    "source": "animal",
+    "category": "food",
+    "land_use": "pasture",
+    "summary": "Hardy flocks on grassland and hill pasture: meat, milk, hides and wool.",
+    "description": "They graze where crops do poorly, on hills and dry grassland. Wool is the raw material of the cloth trade.",
+    "occurrence": {
+      "biomes": {
+        "temperate_grassland": 1,
+        "subtropical_shrubland": 0.9,
+        "cold_desert": 0.6,
+        "alpine": 0.6,
+        "tundra": 0.2,
+        "tropical_savanna": 0.4
+      },
+      "other_biomes": 0.3,
+      "terrain": {
+        "hills": 1.3,
+        "mountains": 1.1
+      },
+      "max_slope": 30,
+      "temperature_c": [
+        -5,
+        2,
+        18,
+        28
+      ],
+      "rainfall": [
+        0.1,
+        0.25,
+        0.7,
+        0.9
+      ]
+    },
+    "staple": true,
+    "yields": {
+      "livestock": 12,
+      "wool": 0.6,
+      "hides": 0.3
+    },
+    "requires_tech": "primitive"
+  }
+]

@@ -77,6 +77,7 @@ core spell in the setting (core stays unchanged).
 | `story.py` | `StoryMixin` (part of `Campaign`) | Adventures, sessions, story memory (NPCs, factions, threads, facts, chronicle), session brief, recall |
 | `characters.py` | `CreatureStore`, `normalize_sheet`, `derived_stats`, `export_markdown` | NPC files: storage in core/setting layers, input conversion, Markdown export |
 | `lookup.py` | `lookup` | Short GM-facing entries for skills, spells, items, conditions, rules, techniques, creatures, species |
+| `names.py` | `NameBook`, `MarkovNameGenerator` | Culture name lists (`data/name_lists`), species naming, Markov name generation (see `tools/name_lists/README.md`) |
 | `schemas.py` | `validate`, `bundled` | Validation against `schemas/` (optional `jsonschema`) |
 
 ## Quick start

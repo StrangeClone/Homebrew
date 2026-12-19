@@ -1,0 +1,22 @@
+{
+  "id": "north_jaoko",
+  "name": "Northern Jaoko Ocean",
+  "kind": "sea",
+  "map_regions": [
+    1091,
+    1150,
+    1167,
+    1173,
+    1219,
+    1269,
+    1282,
+    1293,
+    1308,
+    1323,
+    1325,
+    1363,
+    1367,
+    1415
+  ],
+  "summary": "Cold ocean between Azuria and Paoka"
+}

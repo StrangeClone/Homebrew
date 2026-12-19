@@ -1,0 +1,12 @@
+{
+  "id": "ussan",
+  "name": "Ussan",
+  "group": "maikan",
+  "summary": "People living in the plains of the Porot lakes, skilled farmers and horse breeders.",
+  "description": "Ussan are a specie of the Maikan group, living around the Porotan plains. They are renown for being strong willed people who love their simple rural life. Nearly every family possesses the land they farm.",
+  "naming": {
+    "lists": [
+      "bosnian"
+    ]
+  }
+}

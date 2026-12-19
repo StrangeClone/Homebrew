@@ -1,0 +1,11 @@
+{
+  "id": "inner_seas",
+  "name": "Inner Seas",
+  "kind": "sea",
+  "map_regions": [
+    514,
+    574,
+    1674
+  ],
+  "summary": "Vast bodies of water enclosed by Ezar"
+}

@@ -121,6 +121,37 @@
       "type": "string",
       "description": "How they speak and write. Markdown allowed."
     },
+    "naming": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Which name lists (cultures) the species' names come from. The name generator (homebrew_rules.names) uses them for its people and settlements.",
+      "properties": {
+        "lists": {
+          "type": "array",
+          "items": {
+            "$ref": "common.schema.json#/$defs/id"
+          },
+          "description": "Ids of name lists (name_lists) for people and places. Two or more are blended."
+        },
+        "settlement_lists": {
+          "type": "array",
+          "items": {
+            "$ref": "common.schema.json#/$defs/id"
+          },
+          "description": "Optional: other lists for settlement names only (e.g. people with Greek names in towns with Latin names)."
+        },
+        "order": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 6,
+          "description": "Optional: overrides the lists' generator order (2 = loose, 3 = default, 4-5 = close to the originals)."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Naming customs: name order, patronymics, bynames, family or clan names. Markdown allowed."
+        }
+      }
+    },
     "traits": {
       "type": "array",
       "description": "Named game traits as players read them (e.g. 'Skilled bargainer'). The numbers the engine applies stay in ability_bonuses, free_skills, free_techniques, senses...",

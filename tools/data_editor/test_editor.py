@@ -129,3 +129,72 @@ def test_world_files_refuse_paths_as_settings(store):
     for bad in ("../..", "..", "Test/../..", "Missing"):
         with pytest.raises(ValueError):
             store.world.world_dir(bad)
+
+
+def test_resources_list_and_regions_intro_toc(store):
+    from editor import TREE
+    iron = {"id": "iron_ore", "name": "Iron ore", "kind": "deposit", "category": "metal",
+            "occurrence": {"other_biomes": 1, "terrain": {"hills": 3, "mountains": 3}},
+            "frequency": 0.6, "yields": {"iron_ore": 2000}}
+    store.save("resources", iron, None)
+    assert read(store, "core/data/resources.json")[0]["id"] == "iron_ore"
+    rows = store.catalog(None)["resources"]
+    assert rows[0]["id"] == "iron_ore" and not rows[0].get("error")
+    if store.validation_available():
+        assert store.validate("resources", iron) is None
+        assert store.validate("resources", {**iron, "occurrence": {"terrain": {"volcano": 2}}}) is not None
+    nodes = {}
+    def walk(n):
+        nodes[n["key"]] = n
+        for c in n["children"]:
+            walk(c)
+    for sec in TREE:
+        for n in sec["nodes"]:
+            walk(n)
+    assert "resources" in [c["key"] for c in nodes["regions"]["children"]]
+    assert nodes["regions"]["toc"] == ["resources"]
+
+
+def test_name_lists_and_generated_names(store):
+    from editor import TREE
+    towns = ["Ashford", "Ashbury", "Bradford", "Bramley", "Burford", "Cranbury", "Dunford", "Elmbury", "Fairford",
+             "Glenbury", "Hartford", "Henley", "Kingsbury", "Milford", "Newbury", "Oakley", "Salford", "Westbury"]
+    girls = ["Alice", "Agnes", "Beatrice", "Edith", "Eleanor", "Emma", "Florence", "Grace", "Mabel", "Matilda"]
+    store.save("name_lists", {"id": "townish", "name": "Townish", "lists": {"settlement": towns, "female": girls}}, None)
+    assert read(store, "core/data/name_lists/townish.json")["lists"]["settlement"][0] == "Ashford"
+    store.save("species", {"id": "hob", "name": "Hob", "naming": {"lists": ["townish"]}}, "Test")
+    assert store.catalog("Test")["species"][-1]["naming_lists"] == ["townish"]
+    if store.validation_available():
+        assert store.validate("name_lists", {"id": "townish", "name": "T", "lists": {"river": ["Avon"]}}) is None
+        assert store.validate("species", {"id": "hob", "name": "Hob", "naming": {"lists": "townish"}}) is not None
+
+    r = store.generate_names("Test", "settlement", 5, 1, species={"id": "hob"})      # unsaved form: merged with the file
+    assert len(r["names"]) == 5 and "person" in r["kinds"] and r["lists"] == ["townish"]
+    r = store.generate_names(None, "settlement", 3, 1, name_list={"id": "townish", "lists": {"settlement": towns[:12]}})
+    assert len(r["names"]) == 3
+    assert "error" in store.generate_names(None, "surname", 3, 1, lists=["townish"])
+    assert "name_lists" in [n["key"] for sec in TREE for n in sec["nodes"]]
+
+
+def test_domain_regions_named_by_main_species(store):
+    towns = ["Ashford", "Ashbury", "Bradford", "Bramley", "Burford", "Cranbury", "Dunford", "Elmbury", "Fairford",
+             "Glenbury", "Hartford", "Henley", "Kingsbury", "Milford", "Newbury", "Oakley", "Salford", "Westbury"]
+    store.save("name_lists", {"id": "townish", "name": "Townish", "lists": {"settlement": towns}}, None)
+    store.save("species", {"id": "hob", "name": "Hob", "naming": {"lists": ["townish"]}}, "Test")
+    nation = {"id": "hobland", "name": "Hobland", "kind": "domain", "government": "Kingdom",
+              "main_species": "hob", "map_regions": [3, 7, 9]}
+    store.save("nations", nation, "Test")
+    if store.validation_available():
+        assert store.validate("nations", {**nation, "kind": "kingdom"}) is not None     # one kind for every state
+    store.save("regions", {"id": "old_shire", "name": "Old Shire", "nation": "hobland", "map_regions": [7]}, "Test")
+    summary = {"regions": [{"map_region": 3, "terrain": "hills, temperate grassland", "climate": "cool, wet"},
+                           {"map_region": 7}, {"map_region": 9}]}
+    r = store.name_domain_regions("Test", nation, summary)
+    assert [c["map_region"] for c in r["created"]] == [3, 9] and r["kept"] == [{"id": "old_shire", "map_region": 7}]
+    made = {c["map_region"]: read(store, f"settings/Test/data/regions/{c['id']}.json") for c in r["created"]}
+    assert made[3]["nation"] == "hobland" and made[3]["map_regions"] == [3] and made[3]["terrain"].startswith("hills")
+    assert made[3]["name"] != made[9]["name"] and "Old Shire" not in (made[3]["name"], made[9]["name"])
+    again = store.name_domain_regions("Test", nation, summary)                      # names are kept on a new run
+    assert again["created"] == [] and len(again["kept"]) == 3
+    with pytest.raises(FileNotFoundError):
+        store.generate_domain("Test", "hobland")        # no saved world in this setting

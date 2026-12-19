@@ -21,25 +21,11 @@
   "lifespan": {
     "maturity": 15,
     "max": 100,
-    "text": "Reaches maturity in 15-20 years, lives 80 to 100 years."
+    "text": "Reach maturity in 15-20 years, live 80 to 100 years."
   },
-  "summary": "+2 CHA, +1 WIS, Diplomacy 1, one extra language.",
   "description": "The Kasuns are a specie the Maikan group, they are landless wanderers which has spread all across the Maiko continent and beyond. They often travel in groups made of a single enlarged family, but smaller groups or lone wanderers are not uncommon. They are notorious for being good merchants, musicians and actors, and many of the most famous circuses on Maiko continent are Kasun groups. They are often considered good gamblers, and many (sometimes rightly, sometimes wrongly) accuse them of being thieves and smugglers. Rarely, it can happen that a family of Kasun stops traveling and settles in commercial cities, especially if there are great earning opportunities. When this happen, they usually become members of commercial guilds.",
   "appearance": "They typically have a slim build, pale skin, high cheeckbones, blue or green eyes, raven-black hair usually styled in little braids. Women use to put colored stones in their hair, with each color having a meaning. Men also use to style their bread in braids.",
   "culture": "Kasuns have a strong business sense. Since they rely on trade for their survival, children are taught bargaining since they can speak. They give great value to stories, legends, music and songs, and their festivities often involve complex dances and staging plays accompanied by music. They use to call relatives from their own group \"brothers\", even when they're not sons of the same mother, and Kasuns from other groups \"cousins\". They always give hospitality to Kasuns from other groups. They respect cunning and intelligence, and often can accept a good story as a payment (for goods that are not very expensive).",
   "language_notes": "Kasuns speak Kasun, a musical language with many vowels and tones. Since they travel a lot, many groups develop their own unique dialect, mixing Kasun with words of the languages they learn during their travels.",
-  "traits": [
-    {
-      "name": "Ability bonuses",
-      "text": "Kasuns add +2 to Charisma and +1 to Wisdom"
-    },
-    {
-      "name": "Skilled bargainer",
-      "text": "They get first level in Diplomacy"
-    },
-    {
-      "name": "Traveler",
-      "text": "Learn an extra language"
-    }
-  ]
+  "summary": "Landless people wandering in small groups, with a reputation of merchants, street artists and thiefs"
 }

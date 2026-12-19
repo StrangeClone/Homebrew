@@ -1,0 +1,18 @@
+{
+  "id": "ussania",
+  "name": "Kingdom of Ussania",
+  "kind": "domain",
+  "government": "Kingdom",
+  "map_regions": [
+    869,
+    874,
+    920,
+    923,
+    950
+  ],
+  "species": [
+    "ussan"
+  ],
+  "main_species": "ussan",
+  "summary": "Land of the Ussans, a kingdom of proud farmers and horse breeders living a simple, rural life"
+}

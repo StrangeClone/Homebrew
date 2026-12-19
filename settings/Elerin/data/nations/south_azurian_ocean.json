@@ -1,0 +1,24 @@
+{
+  "id": "south_azurian_ocean",
+  "name": "Southern Azurian Ocean",
+  "kind": "sea",
+  "map_regions": [
+    110,
+    137,
+    144,
+    169,
+    170,
+    237,
+    297,
+    305,
+    327,
+    378,
+    416,
+    424,
+    426,
+    477,
+    523,
+    549
+  ],
+  "summary": "Ocean touching the iced pack of the pole, west of Ezar"
+}

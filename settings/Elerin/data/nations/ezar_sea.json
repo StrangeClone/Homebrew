@@ -1,0 +1,14 @@
+{
+  "id": "ezar_sea",
+  "name": "Ezar Sea",
+  "kind": "sea",
+  "map_regions": [
+    48,
+    53,
+    86,
+    217,
+    242,
+    348
+  ],
+  "summary": "Sea enclosed between Ezar and Rofir, partially frozen in the south"
+}

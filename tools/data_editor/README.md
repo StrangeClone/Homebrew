@@ -74,8 +74,10 @@ Lore      World
             Nations & areas
               Regions
                 Cities & places
+                Resources
           Species groups
             Species
+          Name lists
           Pantheons
             Deities
           History
@@ -92,7 +94,8 @@ view jump to the right place in the tree.
 **Introductions.** Every category can have an introduction (📜, always at the top of its list): an
 article that presents the category, such as "The nature of the gods" for Pantheons or "The world of
 Elerin" for World. Its Read view ends with a table of contents of the category's entries. If a category
-has none yet, click **Write an introduction**. Introductions are stored as `<layer>/intros/<category>.json`.
+has none yet, click **Write an introduction**. Introductions are stored as `<layer>/intros/<category>.json`. The Regions introduction also lists every **resource** at its
+bottom, after the regions themselves.
 
 **The globe.** The World introduction's Read view shows the world map on a 3D globe: drag to rotate,
 scroll to zoom, double-click to reset. It shows the altitudes of a world saved by the map generator
@@ -120,15 +123,39 @@ regions: if the regions are built again, the nations' `map_regions` must be chos
 | Category | Schema | Main fields |
 | --- | --- | --- |
 | Introductions | `intro.schema.json` | id = category key, title, summary, body, sections, see also |
-| Nations & areas | `nation.schema.json` | kind (empire, kingdom, tribe, wilderness...), capital, map regions, government, ruler, population, species, religion, languages, founded/fallen, history, culture, economy, military, relations |
-| Regions | `region.schema.json` | nation, terrain, climate, notable features, inhabitants, dangers, resources |
+| Nations & areas | `nation.schema.json` | kind (domain, wilderness, continent, area, sea, other), capital, map regions, government (for a domain: empire, kingdom, republic...), ruler, population, main species, species, religion, languages, founded/fallen, history, culture, economy, military, relations |
+| Regions | `region.schema.json` | nation, map regions, terrain, climate, notable features, inhabitants, dangers, resources |
 | Cities & places | `place.schema.json` | kind (city, village, ruin, dungeon...), region, population, ruler, points of interest, people, rumors |
+| Resources | `resource.schema.json` | land resource or deposit, source (mineral, plant, animal), category (incl. special), where it occurs (biome weights, terrain-class weights, required and excluded classes, altitude, slope, latitude, only in / never in nations or map regions), frequency, hidden chance, workers, yields, needed tech, advantages (effects) |
+| Name lists | `name_list.schema.json` | the names of one culture by kind (male, female, unisex, surname, settlement, region, or any kind you add, such as river or tavern), naming customs, generator options, sources and licenses |
 | Species groups | `species_group.schema.json` | origin, height, build, habitat, description |
 | Pantheons | `pantheon.schema.json` | members (deity ids), description |
 | Deities | `deity.schema.json` | kind (spirit, ascended mortal, planar being), pantheon, other names, domains, home, manifestation, personality, cult, relationships, gifts, stories |
 | Eras | `era.schema.json` | order, start/end (years ago + text), description |
 | Events, wars & legends | `event.schema.json` | kind (war, battle, legend, founding, fall...), era, when, participants, places, consequences, stories |
 | Calendar | `calendar.schema.json` | months, month lengths, weekdays, moons and their cycles |
+
+**Names.** A species' **Naming** field picks the name lists its people and settlements are named from
+(two or more are blended), and can give settlements lists of their own. Under it, **Try the names** asks
+the Markov generator (`core/homebrew_rules/names.py`) for a dozen new names of each kind, from the form as
+it is, saved or not; the Read view shows the same under **Names**. In a name list's form, each kind of
+names is one text box, one name per line, with its own **Try the generator** button. The 54 real-world
+lists in `core/data/name_lists` are built by `tools/name_lists/build_name_lists.py` (see its README).
+
+**Domains and the kingdom generator.** Every independent political territory is a nation of kind
+`domain`; what kind of state it is (empire, kingdom, republic, tribe...) goes in **Government**. A domain's
+Read view has three tabs: **General** (its own fields and the globe), **Geography** and **Resources**. Once the domain has its map regions and a **main species**
+(with name lists), **Generate regions & resources** (in either tab) runs stage 1 of `mcp_servers/fantasy_kingdoms` in a
+separate process (it needs numpy and scipy): it works out what every map cell of the domain contains
+(height, relief, climate, biome, rivers, coast, geology, terrain classes, the score of every land and
+cultivated resource, and the deposits) and saves it in `settings/<setting>/world/domains/<id>/`, so it is
+never computed again until you press the button again. Then it makes one region entry per map region that
+has none yet, named by the main species' generator (`settings/<setting>/data/regions/<id>.json`, with
+`nation`, `map_regions`, and the generated terrain and climate). Regions that already exist keep their
+name and text. **Geography** shows a map of the domain with its regions' names, then its relief, heights, climate,
+biomes, water and geology; **Resources** shows the deposits, or where each crop, animal or land resource
+does well, and a table of the resources. A region's Read view shows **What the land holds**. If the
+resources or the territory change afterwards, both tabs say the result is out of date.
 
 Species also have optional lore fields (description, appearance, culture, language notes, named
 traits, lifespan text) next to their game fields. Every lore kind has a `gm_notes` field for secrets
@@ -138,9 +165,9 @@ the players shouldn't hear, shown in its own box in the Read view.
 
 | Kind | File |
 | --- | --- |
-| abilities, skills, techniques, conditions, mechanics, items | `<layer>/<kind>.json` (a list) |
+| abilities, skills, techniques, conditions, mechanics, items, resources | `<layer>/<kind>.json` (a list) |
 | spells | `<layer>/spells/<school>.json` (a list per school) |
-| species, creatures | `<layer>/<kind>/<id>.json` (one entry per file) |
+| species, creatures, name lists | `<layer>/<kind>/<id>.json` (one entry per file; name lists in `name_lists/`) |
 | intros, species_groups, pantheons, deities, eras, events, nations, regions, places | `<layer>/<kind>/<id>.json` (one entry per file) |
 | calendar | `settings/<setting>/<setting>.calendar.json` (read by `homebrew_rules.Calendar` and the calendar MCP) |
 
@@ -149,7 +176,8 @@ in UTF-8. Before the editor changes or deletes a file, it saves a copy of the or
 `Homebrew/.editor_backups/<date-time>/`. You can delete that folder whenever you like.
 
 The server only listens on your own computer (127.0.0.1). It can only write `.json` files inside
-`core/data` and `settings/*/data`.
+`core/data` and `settings/*/data`; the kingdom generator's own process writes in
+`settings/<setting>/world/domains/`.
 
 ## Tests
 

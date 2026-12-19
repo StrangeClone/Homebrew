@@ -32,6 +32,12 @@ DEFAULT_PARAMS = {
     'subduction_spread': np.pi / 150,       # decay of a subduction's mountains and trench (radians)
     'subduction_offset': 2.0,               # distance of mountains and trench from the border, in units of 2π/100 rad
     'feature_step': 2 * np.pi / 100,        # spacing of the peaks along a range (radians); keep it below ~2 spreads
+    # roughness of the features (geological_features.line_roughness): 0 = straight lines of equal peaks
+    'feature_meander': 0.0,                 # sideways wandering of a feature's line (std, radians)
+    'feature_meander_scale': 0.06,          # its wavelength (radians)
+    'feature_jitter': 0.0,                  # random shift of each peak along the line (fraction of feature_step)
+    'feature_height_variation': 0.0,        # variation of the peaks' heights (fraction): summits and passes
+    'feature_height_scale': 0.04,           # its wavelength (radians)
     # small-scale detail: fractal Perlin noise added everywhere
     'detail_noise_scale': 5.0,
     'detail_noise_octaves': 16,
@@ -55,6 +61,9 @@ EARTHLIKE_PARAMS = {
     'detail_noise_amplitude': 200.0,
     'detail_noise_altitude_gain': 1.0,
     'feature_step': 0.010,
+    'feature_meander': 0.012,
+    'feature_jitter': 0.3,
+    'feature_height_variation': 0.35,
 }
 EARTHLIKE_SEA_PERCENTAGE = 68
 
@@ -109,6 +118,7 @@ class WorldManager:
         self.tectonic_rng = np.random.default_rng(seed + 1)
         self.__geological_features : list[GeologicalFeature] = []
         self.__simulate_tectonics(plates_indices)
+        self.roughen_features()
 
         # Compute fixed Perlin noise statistics on a large reference set so that
         # point_height() always normalises by the same mean and std regardless
@@ -224,6 +234,21 @@ class WorldManager:
     def seeds_positions(self) -> np.ndarray:
         return self.__sv.points
     
+    def roughen_features(self):
+        """
+        Breaks the straight lines of the geological features (meander, jitter, varying peak heights) with the
+        feature_* parameters. Called by generate(); it can also be applied once to a world saved without it,
+        after setting those parameters: the result is the same as generating it with them.
+        """
+        P = self.params
+        if not (P['feature_meander'] or P['feature_jitter'] or P['feature_height_variation']):
+            return
+        rng = np.random.default_rng(self.__seed + 3)
+        for feature in self.__geological_features:
+            feature.roughen(rng, meander=P['feature_meander'], meander_scale=P['feature_meander_scale'],
+                            jitter=P['feature_jitter'], height_variation=P['feature_height_variation'],
+                            height_scale=P['feature_height_scale'])
+
     @property
     def geological_features(self) -> list[GeologicalFeature]:
         """

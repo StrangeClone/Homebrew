@@ -1,0 +1,26 @@
+{
+  "id": "silver_wall",
+  "name": "Silver Wall Mountains",
+  "kind": "area",
+  "map_regions": [
+    68,
+    71,
+    79,
+    92,
+    112,
+    115,
+    136,
+    147,
+    159,
+    163,
+    181,
+    193,
+    210,
+    233,
+    258,
+    260,
+    281,
+    296
+  ],
+  "summary": "Range of mountains dividing the Bao and Minea oceans"
+}

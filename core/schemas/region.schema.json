@@ -24,6 +24,15 @@
       "$ref": "common.schema.json#/$defs/id",
       "description": "Id of the nation or area it belongs to."
     },
+    "map_regions": {
+      "type": "array",
+      "items": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "uniqueItems": true,
+      "description": "Ids of the regions of the world map that make up this region (the kingdom generator makes one region per map region of a domain, and finds it again by this field when it runs again)."
+    },
     "terrain": {
       "type": "string",
       "description": "E.g. 'grassland', 'mountains', 'jungle'."

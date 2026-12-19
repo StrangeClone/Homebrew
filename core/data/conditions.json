@@ -107,5 +107,12 @@
       "section": "Joe, 2026-12-09"
     },
     "prevents_actions": true
+  },
+  {
+    "id": "confused",
+    "name": "Confused",
+    "summary": "Can only take a single action every turn",
+    "status": "draft",
+    "modifiers": []
   }
 ]

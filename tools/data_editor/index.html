@@ -100,6 +100,12 @@ dialog ul { padding-left: 18px; max-height: 50vh; overflow: auto; }
 .reader .rtable th, .reader .rtable td { border: 1px solid var(--line); padding: 3px 12px; text-align: center; }
 .reader .rtable th { background: var(--panel); font-weight: 600; font-size: 13px; }
 .reader .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.namegen { margin: 6px 0 10px; }
+.namegen .ng-kinds { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.namegen .ng-kinds button.on { background: var(--accent, #4a6fa5); color: #fff; }
+.namegen .ng-out { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; min-height: 24px; }
+.namegen .ng-out span { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 0 10px; }
+.names-col textarea { font-family: inherit; }
 .reader .chip { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 0 10px; }
 .reader dl.traits dt { font-weight: 650; margin-top: 8px; }
 .reader dl.traits dd { margin: 0 0 4px 0; }
@@ -157,6 +163,19 @@ dialog.picker { max-width: 1200px; width: 94vw; padding: 14px 16px; }
 .biomes .bm-legend td.num { text-align: right; font-variant-numeric: tabular-nums; }
 .biomes .bm-legend i { display: inline-block; width: 11px; height: 11px; border-radius: 2px; vertical-align: -1px; }
 .bm-title { margin: 12px 0 0; font-size: 13px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+.rtabs { display: flex; gap: 2px; border-bottom: 1px solid var(--line); margin: 14px 0 12px; }
+.rtabs button { border: 1px solid transparent; border-bottom: none; border-radius: 6px 6px 0 0; background: none; padding: 6px 14px; margin-bottom: -1px; color: var(--muted); }
+.rtabs button.on { border-color: var(--line); background: #fff; color: var(--ink); font-weight: 600; }
+.domgen .dg-bar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 4px 0 8px; }
+.domgen .dg-layers { display: flex; gap: 4px; flex-wrap: wrap; margin: 8px 0 6px; }
+.domgen .dg-layers button.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+.domgen .dg-map { position: relative; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.domgen .dg-map img { display: block; width: 100%; height: auto; }
+.domgen .dg-map .lbl { position: absolute; transform: translate(-50%, -50%); font-size: 11px; font-weight: 600; color: #1d1a16;
+  text-shadow: 0 0 3px #fff, 0 0 3px #fff, 0 0 2px #fff; pointer-events: none; white-space: nowrap; }
+.domgen .sw { display: inline-block; width: 10px; height: 10px; border: 2px solid #fff; outline: 1px solid #aaa; margin: 0 4px 0 0; vertical-align: -1px; }
+.domgen .warn { color: var(--bad); }
+.domgen table.rtable td { vertical-align: top; }
 </style>
 </head>
 <body>
@@ -361,7 +380,7 @@ function buildDatalists() {
     abilities: ids("abilities"), skills: ids("skills"), items: ids("items"), species: ids("species"),
     techniques: ids("techniques"), conditions: ids("conditions"), creatures: ids("creatures"), spells: ids("spells"),
     deities: ids("deities"), pantheons: ids("pantheons"), species_groups: ids("species_groups"),
-    eras: ids("eras"), nations: ids("nations"), regions: ids("regions"), places: ids("places"),
+    eras: ids("eras"), nations: ids("nations"), name_lists: ids("name_lists"), regions: ids("regions"), places: ids("places"),
     deities_pantheons: [...ids("deities"), ...ids("pantheons")],
     everything: Object.values(S.catalog).flat().filter(r => !r.removed && r.kind !== "calendar").map(r => r.id),
     schools: ids("skills").filter(s => s.startsWith("magic.")).map(s => s.slice(6)),
@@ -684,9 +703,10 @@ function setAt(path, value, structural = false) {
 function datalistFor(key, path) {
   const p = path.map(String);
   const inside = name => p.includes(name);
+  if (S.cur && S.cur.kind === "species" && p[0] === "naming" && ["lists", "settlement_lists"].includes(p[1])) return "dl-name_lists";
   if (key === "skill") return "dl-skills";
   if (key === "school") return "dl-schools";
-  if (key === "species") return "dl-species";
+  if (key === "species" || key === "main_species") return "dl-species";
   if (key === "ability") return "dl-abilities";
   if (key === "technique") return "dl-techniques";
   if (key === "condition") return "dl-conditions";
@@ -737,8 +757,14 @@ function fieldFor(schema, root, path, value, required, key, parentSchema) {
 
 function isMapRegions(path) { return S.cur && S.cur.kind === "nations" && path.length === 1 && path[0] === "map_regions"; }
 
+function isNameColumn(path) { return S.cur && S.cur.kind === "name_lists" && path.length === 2 && path[0] === "lists"; }
+
 function widget(s, root, path, value, required, key) {
   if (isMapRegions(path)) return mapRegionsWidget(path, value);
+  if (isNameColumn(path)) return namesWidget(path, value);
+  if (S.cur && S.cur.kind === "species" && path.length === 1 && path[0] === "naming" && value && typeof value === "object")
+    return h("div", {}, objectWidget(s, root, path, value),
+      h("div", {class: "help"}, "Try the names (saved or not):"), nameGenerator(() => ({species: S.cur.data})));
   const t = mainType(s);
   const lastKey = typeof key === "number" ? String(path[path.length - 2] ?? "") : key;
   if (t === "enum") {
@@ -796,6 +822,47 @@ function widget(s, root, path, value, required, key) {
   if (t === "array") return arrayWidget(s, root, path, value);
   if (t === "variants") return variantWidget(s, root, path, value, required, key);
   return rawWidget(path, value);
+}
+
+// A list of names as a text box, one per line (name lists can hold thousands).
+function namesWidget(path, value) {
+  const names = Array.isArray(value) ? value : [];
+  const count = h("span", {class: "help"}, plural(names.length, "name"));
+  const ta = h("textarea", {rows: Math.min(14, Math.max(4, names.length)), spellcheck: "false", oninput: e => {
+    const list = e.target.value.split("\n").map(x => x.trim()).filter(Boolean);
+    count.textContent = plural(list.length, "name"); setAt(path, list);
+  }});
+  ta.value = names.join("\n");
+  return h("div", {class: "names-col"}, ta, h("div", {class: "md-tools"}, count),
+    nameGenerator(() => ({name_list: S.cur.data}), [String(path[1])]));
+}
+
+const NAME_KIND_ORDER = ["person", "male", "female", "surname", "settlement", "region"];
+// Buttons for the kinds of names a species or a list can make, and the names they generate.
+// `request()` gives what to generate from: {species}, {name_list} or {lists}.
+function nameGenerator(request, onlyKinds = null) {
+  const out = h("div", {class: "ng-out"});
+  const kindsBox = h("div", {class: "ng-kinds"});
+  let kind = onlyKinds ? onlyKinds[0] : "person", kinds = onlyKinds || [];
+  const draw = () => {
+    const order = k => { const i = NAME_KIND_ORDER.indexOf(k); return i < 0 ? 99 : i; };
+    const shown = onlyKinds || kinds.filter(k => !["given", "unisex"].includes(k) || kinds.length === 1).sort((a, b) => order(a) - order(b) || a.localeCompare(b));
+    kindsBox.replaceChildren(...[...shown.map(k => h("button", {class: "small" + (k === kind ? " on" : ""), onclick: () => { kind = k; run(); }},
+      onlyKinds ? "Try the generator" : cap1(human(k)))),
+      onlyKinds ? null : h("button", {class: "link small", onclick: () => run()}, "More")].filter(Boolean));
+  };
+  const run = async () => {
+    try {
+      const r = await api("/api/names", {...request(), kind, count: 12, setting: S.setting || ""});
+      if (r.kinds) { kinds = r.kinds; if (!onlyKinds && !kinds.includes(kind)) kind = kinds.includes("person") ? "person" : kinds[0]; }
+      draw();
+      out.replaceChildren(...(r.error ? [h("span", {class: "muted"}, r.error)]
+        : r.names.length ? r.names.map(n => h("span", {}, n)) : [h("span", {class: "muted"}, "no new names: add more names, or lower the order")]));
+    } catch (e) { out.replaceChildren(h("span", {class: "muted"}, e.message)); }
+  };
+  draw();
+  if (!onlyKinds) run();
+  return h("div", {class: "namegen"}, kindsBox, out);
 }
 
 function addButton(label, onclick) { return h("button", {class: "small", onclick}, "+ " + label); }
@@ -1002,6 +1069,18 @@ function generic(data, schema, used) {
   return [stats(short), ...long];
 }
 
+// The "Names" section of a species: its lists, customs and generated examples.
+function namingBlock(d) {
+  const n = d.naming || {};
+  if (isEmpty(n.lists) && isEmpty(n.settlement_lists) && isEmpty(n.notes)) return null;
+  return sec("Names", h("div", {},
+    stats(stat("Name lists", (n.lists || []).length ? refs(n.lists, "name_lists") : null),
+      stat("Settlement names", (n.settlement_lists || []).length ? refs(n.settlement_lists, "name_lists") : null),
+      stat("Generator order", n.order !== undefined ? String(n.order) : null)),
+    n.notes ? mdBlock(n.notes) : null,
+    (n.lists || []).length ? nameGenerator(() => ({species: d})) : null));
+}
+
 const READERS = {
   spells(d) {
     return {sub: `${cap1(nm("skills", "magic." + d.school).replace(/^Magic[:.\s(]*/i, "").replace(/\)$/, "") || human(d.school))} · level ${d.level}`,
@@ -1050,7 +1129,7 @@ const READERS = {
     if (d.ability_bonus_choice) bonus.push(`${signed(d.ability_bonus_choice.amount)} to ${d.ability_bonus_choice.count} abilities of choice`);
     const life = d.lifespan || {};
     return {sub: d.group ? ["Species · ", ref(d.group, "species_groups")] : "Species",
-      used: ["group", "ability_bonuses", "ability_bonus_choice", "free_skills", "free_techniques", "languages", "senses", "natural_weapons", "lifespan", "traits", "description", "appearance", "culture", "language_notes", "lore_ref"],
+      used: ["naming", "group", "ability_bonuses", "ability_bonus_choice", "free_skills", "free_techniques", "languages", "senses", "natural_weapons", "lifespan", "traits", "description", "appearance", "culture", "language_notes", "lore_ref"],
       blocks: [stats(stat("Ability bonuses", bonus.join(", ")),
         stat("Free skills", Object.entries(d.free_skills || {}).flatMap(([k, v], i) => [i ? ", " : "", ref(k, "skills"), ` ${v}`])),
         stat("Free techniques", (d.free_techniques || []).flatMap((t, i) => [i ? ", " : "", ref(t.id, "techniques"), t.choice ? ` (${t.choice})` : ""])),
@@ -1058,7 +1137,27 @@ const READERS = {
         stat("Natural weapons", d.natural_weapons && refs(d.natural_weapons, "items")),
         stat("Lifespan", life.text || [life.maturity && `mature at ${life.maturity}`, life.max && `lives up to ${life.max}`].filter(Boolean).join(", "))),
         sec("Traits", (d.traits || []).length ? h("dl", {class: "traits"}, d.traits.flatMap(t => [h("dt", {}, t.name), h("dd", {}, mdBlock(t.text))])) : null),
-        sec("Description", d.description), sec("Appearance", d.appearance), sec("Culture", d.culture), sec("Language", d.language_notes)]};
+        sec("Description", d.description), sec("Appearance", d.appearance), sec("Culture", d.culture), sec("Language", d.language_notes),
+        namingBlock(d)]};
+  },
+  name_lists(d) {
+    const lists = d.lists || {};
+    const order = k => { const i = NAME_KIND_ORDER.indexOf(k); return i < 0 ? 99 : i; };
+    const kinds = Object.keys(lists).filter(k => (lists[k] || []).length).sort((a, b) => order(a) - order(b) || a.localeCompare(b));
+    const users = (S.catalog.species || []).filter(r => !r.removed && r.naming_lists && r.naming_lists.includes(d.id));
+    return {sub: "Name list",
+      used: ["lists", "generator", "sources", "description"],
+      blocks: [stats(kinds.map(k => stat(cap1(human(k)), plural(lists[k].length, "name"))),
+          stat("Used by", users.length ? users.flatMap((r, i) => [i ? ", " : "", ref(r.id, "species")]) : null),
+          stat("Generator", d.generator && Object.entries(d.generator).map(([k, v]) => `${human(k)} ${v}`).join(", "))),
+        sec(null, d.description),
+        sec("New names", nameGenerator(() => ({name_list: d}))),
+        sec("From the list", h("div", {}, kinds.map(k => h("p", {}, h("b", {}, cap1(human(k)) + ": "),
+          lists[k].slice(0, 24).join(", ") + (lists[k].length > 24 ? ", …" : ""))))),
+        sec("Sources", (d.sources || []).length ? h("ul", {}, d.sources.map(src => h("li", {},
+          src.url ? h("a", {href: src.url, target: "_blank", rel: "noopener"}, src.name) : src.name,
+          src.note ? ` (${src.note})` : "", src.license ? " · " : "",
+          src.license ? (src.license_url ? h("a", {href: src.license_url, target: "_blank", rel: "noopener"}, src.license) : src.license) : ""))) : null)]};
   },
   deities(d) {
     return {sub: [cap1(human(d.kind)), d.pantheon ? " · " : "", d.pantheon ? ref(d.pantheon, "pantheons") : null],
@@ -1083,7 +1182,7 @@ const READERS = {
   },
   intros(d) {
     const n = nodeByKey(d.id);
-    const kinds = n ? listedKinds(n) : [];
+    const kinds = n ? [...listedKinds(n), ...(n.toc || []).filter(k => !listedKinds(n).includes(k))] : [];
     const contents = kinds.map(k => visible(k).length ? h("div", {class: "toc"}, h("h4", {}, label(k)),
       h("ul", {}, visible(k).sort((a, b) => ((a.order ?? 1e9) - (b.order ?? 1e9)) || a.name.localeCompare(b.name))
         .map(r => h("li", {}, ref(r.id, k), r.summary ? h("span", {class: "muted"}, ` — ${r.summary}`) : null)))) : null).filter(Boolean);
@@ -1104,26 +1203,57 @@ const READERS = {
   },
   nations(d) {
     const regions = visible("regions").filter(r => r.group === d.id);
-    return {sub: cap1(human(d.kind)), used: ["kind", "capital", "map_regions", "government", "ruler", "population", "species", "religion", "languages", "founded", "fallen",
+    return {sub: d.kind === "domain" && d.government ? cap1(d.government) : cap1(human(d.kind)), used: ["kind", "capital", "map_regions", "government", "ruler", "population", "species", "main_species", "religion", "languages", "founded", "fallen",
         "description", "history", "culture", "economy", "military", "relations", "related"],
       blocks: [stats(stat("Capital", d.capital ? ref(d.capital, "places") : null), stat("Government", d.government), stat("Ruler", d.ruler),
-          stat("Population", d.population), stat("Species", (d.species || []).length ? refs(d.species, "species") : null),
+          stat("Population", d.population), stat("Main species", d.main_species ? ref(d.main_species, "species") : null),
+          stat("Species", (d.species || []).length ? refs(d.species, "species") : null),
           stat("Religion", (d.religion || []).length ? refs(d.religion) : null), stat("Languages", (d.languages || []).join(", ")),
           stat("Founded", d.founded), stat("Fallen", d.fallen)),
         sec(null, d.description), territoryBlock(d), sec("History", d.history), sec("Culture", d.culture), sec("Economy", d.economy),
         sec("Military", d.military), sec("Relations", d.relations),
         stats(stat("Regions", regions.length ? regions.flatMap((r, i) => [i ? ", " : "", ref(r.id, "regions")]) : null),
-          stat("See also", (d.related || []).length ? refs(d.related) : null))]};
+          stat("See also", (d.related || []).length ? refs(d.related) : null))],
+      tabs: domainTabs(d)};
   },
   regions(d) {
     const places = visible("places").filter(r => r.group === d.id);
     return {sub: [cap1(d.terrain || "Region"), d.nation ? " · " : "", d.nation ? ref(d.nation, "nations") : null],
-      used: ["nation", "terrain", "climate", "description", "features", "inhabitants", "dangers", "resources", "related"],
-      blocks: [stats(stat("Climate", d.climate)), sec(null, d.description),
+      used: ["nation", "map_regions", "terrain", "climate", "description", "features", "inhabitants", "dangers", "resources", "related"],
+      blocks: [stats(stat("Climate", d.climate)), sec(null, d.description), regionCellsBlock(d),
         sec("Notable features", (d.features || []).length ? h("dl", {class: "traits"}, d.features.flatMap(f => [h("dt", {}, f.name), h("dd", {}, mdBlock(f.text || ""))])) : null),
         sec("Inhabitants", d.inhabitants), sec("Dangers", d.dangers), sec("Resources", d.resources),
         stats(stat("Places", places.length ? places.flatMap((r, i) => [i ? ", " : "", ref(r.id, "places")]) : null),
           stat("See also", (d.related || []).length ? refs(d.related) : null))]};
+  },
+  resources(d) {
+    const o = d.occurrence || {};
+    const weights = m => Object.entries(m || {}).map(([k, w]) => `${human(k)} ×${w}`).join(", ");
+    const range = (r, unit) => r ? `${r[0]} to ${r[1]}${unit}` : null;
+    const area = f => f ? [...(f.nations || []).flatMap((id, i) => [i ? ", " : "", ref(id, "nations")]),
+      (f.nations || []).length && (f.map_regions || []).length ? "; " : "", (f.map_regions || []).length ? "map regions " + f.map_regions.join(", ") : ""] : null;
+    const trap = (t, unit) => t ? `best ${t[1]} to ${t[2]}${unit} (grows from ${t[0]} to ${t[3]}${unit})` : null;
+    const has = f => f && ((f.nations || []).length || (f.map_regions || []).length);
+    const where = stats(stat("Biomes", weights(o.biomes) || null), stat("Other biomes", o.other_biomes !== undefined ? `×${o.other_biomes}` : null),
+      stat("Terrain", weights(o.terrain) || null), stat("Only with", (o.requires || []).map(human).join(" or ")),
+      stat("Never with", (o.excludes || []).map(human).join(", ")), stat("Altitude", range(o.elevation_m, " m")),
+      stat("Max slope", o.max_slope !== undefined ? `${o.max_slope}°` : null), stat("Latitude", range(o.latitude, "°")),
+      stat("Temperature", trap(o.temperature_c, " °C")), stat("Rainfall", trap(o.rainfall, "")),
+      stat("Irrigation", o.irrigation ? "can grow on irrigated river land where rain is too low" : null),
+      stat("Only in", has(o.only_in) ? area(o.only_in) : null), stat("Never in", has(o.not_in) ? area(o.not_in) : null));
+    const kindName = {land: "land resource", cultivated: d.source === "animal" ? "bred animal" : "cultivated plant", deposit: "deposit"}[d.kind] || d.kind;
+    return {sub: [cap1(kindName), d.source ? ` · ${d.source}` : "", d.category ? ` · ${human(d.category)}` : ""],
+      used: ["kind", "source", "category", "land_use", "description", "occurrence", "staple", "max_share", "priority", "known_by", "frequency", "hidden_chance", "workers", "yields", "requires_tech", "effects", "related"],
+      blocks: [stats(stat("Land use", d.land_use), stat("Staple food", d.staple ? "yes" : null),
+          stat("Max share of the land", d.max_share !== undefined && d.max_share < 1 ? `${Math.round(d.max_share * 100)} %` : null),
+          stat("Priority", d.priority !== undefined && d.priority !== 1 ? String(d.priority) : null),
+          stat("Farmed by", (d.known_by || []).length ? refs(d.known_by) : null), stat("Sites per 10,000 km²", d.frequency !== undefined ? String(d.frequency) : null),
+          stat("Hidden", d.hidden_chance ? `${Math.round(d.hidden_chance * 100)} % of sites` : null), stat("Workers per site", d.workers !== undefined ? String(d.workers) : null),
+          stat("Yields", Object.entries(d.yields || {}).map(([g, n]) => `${n} ${human(g)}`).join(", ") + (Object.keys(d.yields || {}).length ? (d.kind === "deposit" ? " per site a year" : " per km² a year") : "")),
+          stat("Needs tech", d.requires_tech)),
+        sec(null, d.description), sec(d.kind === "cultivated" ? "Where it grows" : "Where it occurs", where),
+        sec("Advantages", (d.effects || []).length ? h("dl", {class: "traits"}, d.effects.flatMap(e => [h("dt", {}, cap1(e.kind)), h("dd", {}, mdBlock(e.text || ""))])) : null),
+        stats(stat("See also", (d.related || []).length ? refs(d.related) : null))]};
   },
   places(d) {
     const region = rowById(d.region, "regions");
@@ -1406,12 +1536,15 @@ const regionLabel = r => `#${r.id} · ${human(r.biome)} · ${fmtKm2(r.area_km2)}
 const toRad = d => d * Math.PI / 180;
 
 // map region id -> [{id, name}] of the nations (other than `except`) that list it, as the setting sees them.
-// Continents and nations are separate levels: a region can be in one continent and one nation without a clash.
+// Continents, seas and nations (with other areas) are separate levels: a region can be in one area of each
+// level without a clash (a nation can lie inside a continent).
 const isContinent = kind => kind === "continent";
+const isWater = kind => kind === "sea";                              // made of sea regions only
+const regionLevel = kind => isContinent(kind) || isWater(kind) ? kind : "nation";
 function regionClaims(except, kind) {
   const claims = {};
   for (const r of visible("nations")) {
-    if (r.id === except || r.overridden || isContinent(r.group) !== isContinent(kind)) continue;
+    if (r.id === except || r.overridden || regionLevel(r.group) !== regionLevel(kind)) continue;
     for (const id of r.map_regions || []) (claims[id] = claims[id] || []).push(r);
   }
   return claims;
@@ -1420,22 +1553,24 @@ function regionClaims(except, kind) {
 const TINT = {mine: [214, 112, 38, 150], other: [70, 80, 110, 120], hover: [255, 255, 255, 90], hoverMine: [255, 170, 90, 190]};
 
 // The dialog where a nation's regions are chosen: click a land region to add it, click again to remove it.
+// Seas take sea regions instead.
 function openRegionPicker(nation, current, done) {
   const chosen = new Set(current || []), claims = regionClaims(nation.id, nation.kind);
+  const want = isWater(nation.kind) ? "sea" : "land", what = want === "sea" ? "a sea" : "a nation";
   let map = null, globe = null, hover = -1;
   const status = h("div", {class: "pk-status"}, "Loading the regions…");
   const list = h("div", {class: "pk-list"});
   const total = h("div", {class: "pk-total"});
   const redraw = () => {
     if (!map || !globe) return;
-    const hov = hover >= 0 && map.regions[hover].kind === "land" ? hover : -1;   // seas can't be chosen: no highlight
+    const hov = hover >= 0 && map.regions[hover].kind === want ? hover : -1;   // the other kind can't be chosen: no highlight
     globe.setTint(map.tint(id => id === hov ? (chosen.has(id) ? TINT.hoverMine : TINT.hover)
       : chosen.has(id) ? TINT.mine : claims[id] ? TINT.other : null));
   };
   const refreshList = () => {
     if (!map) return;
     const rs = [...chosen].map(id => map.regions[id]).filter(Boolean).sort((a, b) => b.area_km2 - a.area_km2);
-    total.textContent = rs.length ? `${plural(rs.length, "region")} · ${fmtKm2(rs.reduce((a, r) => a + r.area_km2, 0))}` : "No regions yet: click on the land to add them.";
+    total.textContent = rs.length ? `${plural(rs.length, "region")} · ${fmtKm2(rs.reduce((a, r) => a + r.area_km2, 0))}` : `No regions yet: click on the ${want === "sea" ? "sea" : "land"} to add them.`;
     list.replaceChildren(...rs.map(r => h("div", {class: "pk-item"},
       h("a", {title: "Show it on the globe", onclick: () => globe && globe.flyTo(toRad(r.lat), toRad(r.lon))}, regionLabel(r)),
       claims[r.id] ? h("span", {class: "pk-warn", title: "Also listed by " + claims[r.id].map(n => n.name).join(", ")}, " ⚠ shared") : null,
@@ -1444,7 +1579,7 @@ function openRegionPicker(nation, current, done) {
   const describe = id => {
     if (id < 0 || !map) return "";
     const r = map.regions[id];
-    if (r.kind === "sea") return `#${id} · sea · ${fmtKm2(r.area_km2)} (seas can't belong to a nation)`;
+    if (r.kind !== want) return `#${id} · ${r.kind} · ${fmtKm2(r.area_km2)} (${r.kind} regions can't belong to ${what})`;
     const by = claims[id] ? " · listed by " + claims[id].map(n => n.name).join(", ") : "";
     return regionLabel(r) + (chosen.has(id) ? " · in " + (nation.name || "this nation") : "") + by;
   };
@@ -1459,7 +1594,7 @@ function openRegionPicker(nation, current, done) {
     onPick: (lat, lon) => {
       if (!map) return;
       const id = map.at(lat, lon); if (id < 0) return;
-      if (map.regions[id].kind === "sea") { status.textContent = describe(id); return; }
+      if (map.regions[id].kind !== want) { status.textContent = describe(id); return; }
       chosen.has(id) ? chosen.delete(id) : chosen.add(id);
       status.textContent = describe(id); refreshList(); redraw();
     }});
@@ -1472,7 +1607,7 @@ function openRegionPicker(nation, current, done) {
   };
   const dlg = h("dialog", {class: "picker"},
     h("div", {class: "pk-head"}, h("h3", {}, "Territory of " + (nation.name || nation.id || "this nation")),
-      h("span", {class: "muted"}, "Orange: chosen · blue-grey: listed by another " + (isContinent(nation.kind) ? "continent" : "nation"))),
+      h("span", {class: "muted"}, "Orange: chosen · blue-grey: listed by another " + (regionLevel(nation.kind) === "nation" ? "nation or area" : regionLevel(nation.kind)))),
     h("div", {class: "pk-main"}, h("div", {class: "pk-globe"}, view, status), h("div", {class: "pk-side"}, total, list)),
     h("div", {class: "actions"},
       h("button", {onclick: () => dlg.close()}, "Cancel"),
@@ -1520,6 +1655,147 @@ function biomeChart(map, ids) {
       h("td", {class: "num"}, pct(x.p)), h("td", {class: "num muted"}, fmtKm2(x.a)))))));
 }
 
+// ------------------------------------------------------------------------------------------- kingdom generator
+// Stage 1 of a domain (mcp_servers/fantasy_kingdoms): what every map cell contains, saved once in
+// settings/<S>/world/domains/<id>/, and one named region per map region.
+const domainCache = {};
+function domainData(id, fresh = false) {
+  const key = S.setting + "/" + id;
+  if (fresh || !domainCache[key]) domainCache[key] = api(`/api/domain?setting=${encodeURIComponent(S.setting)}&id=${encodeURIComponent(id)}`);
+  return domainCache[key];
+}
+const pct0 = p => (p >= 0.1 ? Math.round(p * 100) : p >= 0.01 ? (p * 100).toFixed(1) : (p * 100).toFixed(2)) + "%";
+const regionByMap = nationId => {
+  const out = {};
+  for (const r of visible("regions")) if (r.group === nationId) for (const m of r.map_regions || []) out[m] = r;
+  return out;
+};
+const resName = id => nm("resources", id);
+
+// The generator's bar: the button, what is missing before it can run, and when it last ran.
+function domainBar(d, r) {
+  const blockers = [!S.setting && "pick a setting", !(d.map_regions || []).length && "pick its map regions on the globe (form view, Map regions)",
+    !d.main_species && "choose its main species (its name generator names the regions)"].filter(Boolean);
+  const status = h("span", {class: "muted dg-status"});
+  const btn = h("button", {class: "primary", disabled: blockers.length > 0,
+    title: "Find what every cell of the domain contains (terrain, climate, resources, deposits), save it, and name its regions",
+    onclick: async () => {
+      if (S.cur && S.cur.dirty) { status.textContent = "Save your changes first."; return; }
+      document.querySelectorAll(".domgen .dg-bar button.primary").forEach(x => x.disabled = true);
+      document.querySelectorAll(".domgen .dg-status").forEach(x => x.textContent = "Generating…");
+      try {
+        const res = await api("/api/domain/generate", {setting: S.setting, id: d.id});
+        domainCache[S.setting + "/" + d.id] = Promise.resolve(res);
+        await reload(); await renderEditor();
+        const msg = `Done. ${plural(res.created.length, "new region")} named` + (res.kept.length ? `, ${res.kept.length} kept as they were` : "") +
+          (res.unnamed.length ? `; ${res.unnamed.length} could not be named` : "") + ".";
+        document.querySelectorAll(".domgen .dg-status").forEach(x => x.textContent = msg);
+      } catch (e) {
+        document.querySelectorAll(".domgen .dg-status").forEach(x => x.textContent = "Failed: " + e.message);
+        document.querySelectorAll(".domgen .dg-bar button.primary").forEach(x => x.disabled = blockers.length > 0);
+      }
+    }}, r && r.summary ? "Generate again" : "Generate regions & resources");
+  const s = r && r.summary;
+  return h("div", {}, h("div", {class: "dg-bar"}, btn, status),
+    blockers.length ? h("p", {class: "muted"}, "To generate: " + blockers.join("; ") + ".") : null,
+    s ? h("p", {class: "muted"}, `Generated ${s.generated_at.replace("T", " ")} · ${s.total.cells.toLocaleString("en-US")} cells of ${s.cell_area_km2} km² · ${fmtKm2(s.total.area_km2)}`,
+      r.stale ? h("span", {class: "warn"}, " · the resources or the territory changed since: generate again to update") : null)
+      : h("p", {class: "muted"}, "Not generated yet."));
+}
+
+// A map of the domain with its region names over it, and buttons to switch between its layers.
+function domainMap(d, s, layers, captionFor) {
+  const byMap = regionByMap(d.id);
+  const img = name => `/api/domain/image?setting=${encodeURIComponent(S.setting)}&id=${encodeURIComponent(d.id)}&name=${name}&t=${encodeURIComponent(s.generated_at)}`;
+  const pic = h("img", {src: img(layers[0].name), alt: "Map of " + s.name});
+  const labels = s.regions.filter(x => x.xy).map(x => h("span", {class: "lbl", style: `left:${x.xy[0] * 100}%;top:${x.xy[1] * 100}%`},
+    byMap[x.map_region] ? byMap[x.map_region].name : "#" + x.map_region));
+  const caption = h("p", {class: "muted"}, captionFor(layers[0]));
+  const lb = layers.length > 1 ? h("div", {class: "dg-layers"}, layers.map((l, i) => h("button", {class: "small" + (i ? "" : " on"), onclick: e => {
+    lb.querySelectorAll("button").forEach(x => x.classList.remove("on")); e.target.classList.add("on");
+    pic.src = img(l.name); caption.replaceChildren(captionFor(l));
+  }}, l.label))) : null;
+  return [lb, h("div", {class: "dg-map"}, pic, ...labels), caption];
+}
+
+const shareList = (obj, keys) => keys.filter(k => obj[k]).map(k => `${human(k)} ${pct0(obj[k])}`).join(", ");
+
+// The Geography tab of a domain: relief, climate, water, geology.
+function domainGeography(d, r) {
+  const s = r && r.summary;
+  if (!s) return [];
+  const t = s.total, cls = t.classes || {};
+  const geoImg = s.images.geo || s.images.map;
+  return [
+    ...domainMap(d, s, [{name: geoImg}], () => "Biomes; darker: hills and mountains; blue: rivers; lines: region borders."),
+    stats(stat("Relief", shareList(cls, ["mountains", "hills", "plains"])),
+      stat("Height", t.height_m ? `${t.height_m.min}–${t.height_m.max} m, mean ${t.height_m.mean} m` : null),
+      stat("Mean relief", t.relief_m !== undefined ? `${t.relief_m} m (height range within about 50 km)` : null),
+      stat("Climate", t.climate),
+      stat("Temperature", t.temperature_c ? `${t.temperature_c.min} to ${t.temperature_c.max} °C, mean ${t.temperature_c.mean} °C` : null),
+      stat("Biomes", Object.entries(t.biomes || {}).map(([b, p]) => `${human(b)} ${pct0(p)}`).join(", ")),
+      stat("Water", shareList(cls, ["river", "floodplain", "lake", "coast", "shelf_sea"])),
+      stat("Geology", shareList(cls, ["convergent_boundary", "volcanic_belt", "divergent_boundary", "old_shield", "sedimentary_basin", "arid_basin"]))),
+  ];
+}
+
+// The Resources tab of a domain: deposits and where every crop, animal and land resource does well.
+function domainResources(d, r) {
+  const s = r && r.summary;
+  if (!s) return [];
+  const t = s.total;
+  const legend = () => h("span", {}, s.deposits.map(x => h("span", {style: "margin-right:12px;white-space:nowrap"},
+    h("i", {class: "sw", style: `background:rgb(${x.colour.join(",")})`}), `${x.name} (${x.count})`)),
+    s.deposits.length ? " · a white dot: hidden" : "No deposits.");
+  const layers = [{name: s.images.map, label: "Deposits"}, ...s.resources.filter(x => x.image).map(x => ({name: x.image, label: x.name, id: x.id}))];
+  const res = s.resources.map(x => [ref(x.id, "resources", x.name), human(x.kind),
+    t.resources[x.id] ? pct0(t.resources[x.id].share) + " of the land" : "nowhere", t.resources[x.id] ? String(t.resources[x.id].mean) : "–"]);
+  const deps = s.deposits.map(x => [ref(x.id, "resources", x.name), "deposit", `${x.count} sites`,
+    `${x.exceptional} exceptional, ${x.rich} rich, ${x.average} average, ${x.poor} poor · ${x.hidden} hidden`]);
+  const none = (s.deposit_resources || []).filter(id => !s.deposits.some(x => x.id === id)).map(id => [ref(id, "resources"), "deposit", "none", ""]);
+  return [
+    ...domainMap(d, s, layers, l => l.id ? `Where ${l.label} grows: pale yellow = poor, dark green = best in the domain. Grey: never.` : legend()),
+    table(["Resource", "Kind", "Where", "Mean score / deposits"], [...res, ...deps, ...none]),
+  ];
+}
+
+// The tabs of a domain's Read view: [{label, blocks}] after General (made by renderRead).
+function domainTabs(d) {
+  if (d.kind !== "domain") return null;
+  const geo = h("div", {class: "domgen"}), res = h("div", {class: "domgen"});
+  const fill = r => {
+    geo.replaceChildren(domainBar(d, r), ...domainGeography(d, r).filter(Boolean));
+    res.replaceChildren(domainBar(d, r), ...domainResources(d, r).filter(Boolean));
+  };
+  fill(null);
+  if (S.setting && (d.map_regions || []).length)
+    domainData(d.id).then(fill).catch(e => { geo.append(h("p", {class: "muted"}, e.message)); });
+  return [{key: "geography", label: "Geography", blocks: [geo]}, {key: "resources", label: "Resources", blocks: [res]}];
+}
+
+// Read view of a region made by the generator: what its cells contain.
+function regionCellsBlock(d) {
+  if (!d.nation || !(d.map_regions || []).length || !S.setting) return null;
+  const nation = rowById(d.nation, "nations");
+  if (!nation) return null;
+  const box = h("div", {class: "domgen"});
+  domainData(d.nation).then(r => {
+    const rows = r.summary ? r.summary.regions.filter(x => d.map_regions.includes(x.map_region)) : [];
+    if (!rows.length) return;
+    const x = rows[0], cls = x.classes || {};
+    const res = Object.entries(x.resources || {}).map(([id, v]) => `${resName(id)}: ${pct0(v.share)} of the land (mean ${v.mean})`);
+    box.replaceChildren(
+      stats(stat("Area", fmtKm2(rows.reduce((a, y) => a + y.area_km2, 0))), stat("Height", x.height_m ? `${x.height_m.min}–${x.height_m.max} m, mean ${x.height_m.mean} m` : null),
+        stat("Relief", ["mountains", "hills", "plains"].filter(c => cls[c]).map(c => `${c} ${pct0(cls[c])}`).join(", ")),
+        stat("Generated climate", x.climate), stat("Biomes", Object.entries(x.biomes || {}).slice(0, 4).map(([b, p]) => `${human(b)} ${pct0(p)}`).join(", ")),
+        stat("Terrain tags", Object.entries(cls).filter(([c]) => !["mountains", "hills", "plains"].includes(c)).map(([c, p]) => `${human(c)} ${pct0(p)}`).join(", ")),
+        stat("Crops & land", res.length ? res.join("; ") : null),
+        stat("Deposits", Object.entries(x.deposits || {}).map(([id, n]) => `${resName(id)} ${n}`).join(", "))),
+      ...(r.stale ? [h("p", {class: "muted warn"}, "The domain's resources or territory changed since this was generated.")] : []));
+  }).catch(() => {});
+  return sec("What the land holds", box);
+}
+
 // Read view of a nation's territory: the globe with its regions tinted.
 function territoryBlock(d) {
   const ids = d.map_regions || [];
@@ -1545,12 +1821,26 @@ function renderRead(body, schema) {
   const c = S.cur, d = c.data || {};
   const r = (READERS[c.kind] || (() => ({sub: label(c.kind), used: [], blocks: []})))(d);
   const used = new Set(r.used);
+  const general = [...r.blocks, ...generic(d, schema, used), sec("GM notes", d.gm_notes, "gm")];
+  let content = general;
+  if (r.tabs && r.tabs.length) {
+    // a Read view in tabs: General (the entry's own fields), then the reader's tabs; the open tab is remembered per kind
+    const tabs = [{key: "general", label: "General", blocks: general}, ...r.tabs];
+    const key = "hb.readTab." + c.kind;
+    let open = tabs.some(t => t.key === localStorage.getItem(key)) ? localStorage.getItem(key) : "general";
+    const panes = tabs.map(t => h("div", {class: "rtab-pane", style: t.key === open ? "" : "display:none"}, ...t.blocks));
+    const bar = h("div", {class: "rtabs"}, tabs.map((t, i) => h("button", {class: t.key === open ? "on" : "", onclick: e => {
+      open = t.key; localStorage.setItem(key, open);
+      bar.querySelectorAll("button").forEach(x => x.classList.remove("on")); e.target.classList.add("on");
+      panes.forEach((p, j) => p.style.display = j === i ? "" : "none");
+    }}, t.label)));
+    content = [bar, ...panes];
+  }
   body.replaceChildren(h("article", {class: "reader"},
     h("h1", {}, title(c)),
     h("div", {class: "sub"}, r.sub, d.status && d.status !== "canonical" ? h("span", {class: "badge b-status"}, d.status) : null),
     d.summary ? h("p", {class: "lead"}, d.summary) : null,
-    ...r.blocks, ...generic(d, schema, used),
-    sec("GM notes", d.gm_notes, "gm")));
+    ...content));
 }
 
 // ------------------------------------------------------------------------------------------- app lifetime

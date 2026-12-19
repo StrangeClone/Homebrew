@@ -1,0 +1,22 @@
+{
+  "id": "iced_ocean",
+  "name": "Ocean of Ice",
+  "kind": "sea",
+  "map_regions": [
+    1514,
+    1572,
+    1576,
+    1618,
+    1628,
+    1635,
+    1647,
+    1658,
+    1659,
+    1663,
+    1665,
+    1666,
+    1667,
+    1668
+  ],
+  "summary": "The north ocean, covered in ice for most of its extension"
+}

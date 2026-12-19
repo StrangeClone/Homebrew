@@ -25,9 +25,11 @@ from __future__ import annotations
 
 import argparse
 import datetime as _dt
+import hashlib
 import importlib.util
 import json
 import os
+import re
 import shutil
 import socket
 import subprocess
@@ -36,6 +38,7 @@ import tempfile
 import threading
 import time
 import traceback
+import unicodedata
 import webbrowser
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -68,6 +71,7 @@ KINDS: dict[str, dict] = {
     "creatures":      _k("folder", "creature", "Creatures & NPCs"),
     "intros":         _k("folder", "intro", "Introductions", "Lore", False, ()),
     "species_groups": _k("folder", "species_group", "Species groups", "Lore", False),
+    "name_lists":     _k("folder", "name_list", "Name lists", "Lore", False, ()),
     "pantheons":      _k("folder", "pantheon", "Pantheons", "Lore", False),
     "deities":        _k("folder", "deity", "Deities", "Lore", False, ("pantheon",)),
     "eras":           _k("folder", "era", "Eras", "Lore", False, ()),
@@ -75,23 +79,26 @@ KINDS: dict[str, dict] = {
     "nations":        _k("folder", "nation", "Nations & areas", "Lore", False, ("kind",)),
     "regions":        _k("folder", "region", "Regions", "Lore", False, ("nation",)),
     "places":         _k("folder", "place", "Cities & places", "Lore", False, ("region",)),
+    "resources":      _k("list", "resource", "Resources", "Lore", False, ("category",)),
     "calendar":       _k("calendar", "calendar", "Calendar", "Lore", False),
 }
 
 
-def _n(key, label=None, *children):
+def _n(key, label=None, *children, toc=()):
     """A node of the editor's tree: a data kind (key in KINDS) or a pure category (any other key).
-    Every node can have an introduction: intros/<key>.json."""
+    Every node can have an introduction: intros/<key>.json. ``toc``: other kinds whose entries are
+    listed at the bottom of that introduction, after the node's own (e.g. resources under regions)."""
     return {"key": key, "label": label or KINDS[key]["label"], "kind": key if key in KINDS else None,
-            "children": list(children)}
+            "children": list(children), "toc": list(toc)}
 
 
 TREE: list[dict] = [
     {"section": "Rules", "nodes": [_n(k) for k in ("abilities", "skills", "techniques", "conditions", "mechanics",
                                                     "items", "spells", "creatures")]},
     {"section": "Lore", "nodes": [
-        _n("world", "World", _n("nations", None, _n("regions", None, _n("places")))),
+        _n("world", "World", _n("nations", None, _n("regions", None, _n("places"), _n("resources"), toc=("resources",)))),
         _n("species_groups", None, _n("species")),
+        _n("name_lists"),
         _n("pantheons", None, _n("deities")),
         _n("history", "History", _n("eras"), _n("events")),
         _n("calendar"),
@@ -125,16 +132,17 @@ class Store:
         self.session_stamp = _dt.datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
         self.lock = threading.Lock()
         self.world = WorldFiles(self.root, self.settings_dir)
-        self.schemas = self._load_schemas_module()
+        self.schemas = self._load_module("schemas")
+        self.names = self._load_module("names")
 
     # ---- library reuse
-    def _load_schemas_module(self):
-        """``homebrew_rules/schemas.py`` loaded on its own, so the editor works even if the
+    def _load_module(self, name: str):
+        """``homebrew_rules/<name>.py`` loaded on its own, so the editor works even if the
         rest of the library can't be imported (e.g. while a rule file is half edited)."""
-        path = self.core_dir / "homebrew_rules" / "schemas.py"
+        path = self.core_dir / "homebrew_rules" / f"{name}.py"
         if not path.is_file():
             return None
-        spec = importlib.util.spec_from_file_location("_hb_schemas", path)
+        spec = importlib.util.spec_from_file_location(f"_hb_{name}", path)
         mod = importlib.util.module_from_spec(spec)
         try:
             spec.loader.exec_module(mod)
@@ -173,6 +181,181 @@ class Store:
             if base is not None:
                 return self.validate(kind, {**base, **data})
         return self.validate(kind, data)
+
+    def generate_names(self, setting: str | None, kind: str = "person", count: int = 12, seed=None,
+                       lists: list[str] | None = None, species: dict | None = None,
+                       name_list: dict | None = None) -> dict:
+        """New names from ``homebrew_rules.names``: for a species entry (as edited, maybe unsaved), for a
+        name list entry (likewise), or for list ids. Returns the names and the kinds the lists can make."""
+        if self.names is None:
+            return {"error": "core/homebrew_rules/names.py is missing"}
+        book = self.names.NameBook(self.data_dir, setting, self.settings_dir)
+        if name_list and name_list.get("id"):
+            book.lists[name_list["id"]] = self.names.merge_lists(book.lists.get(name_list["id"], {}), name_list)
+            lists = [name_list["id"]]
+        try:
+            if species is not None:
+                species = {**book.species.get(species.get("id"), {}), **species}   # a setting entry lists only what it changes
+                ids = book.species_lists(species, kind)
+                return {"names": book.for_species(species, kind, count, seed=seed), "kinds": book.kinds(ids), "lists": ids}
+            if not lists:
+                return {"error": "no name list given"}
+            return {"names": book.generate(lists, kind, count, seed=seed), "kinds": book.kinds(lists), "lists": lists}
+        except (KeyError, ValueError) as exc:
+            return {"error": str(exc.args[0] if exc.args else exc)}
+
+    # ---- kingdom generator, stage 1 (mcp_servers/fantasy_kingdoms)
+    def merged(self, kind: str, setting: str | None) -> dict[str, dict]:
+        """The entries of a kind as a setting sees them: core (minus the ones it removes), then the
+        setting's own, field by field over the core entry with the same id."""
+        removed = {slug(r) for r in self.removals(setting).get(kind, [])}
+        out: dict[str, dict] = {}
+        for e in self.entries_in(kind, self.data_dir):
+            d = e["data"]
+            if d.get("id") and not (setting and slug(d["id"]) in removed):
+                out[d["id"]] = d
+        if setting:
+            for e in self.entries_in(kind, self.layer_dir(setting)):
+                d = e["data"]
+                if d.get("id"):
+                    out[d["id"]] = {**out.get(d["id"], {}), **d}
+        return out
+
+    def domain_dir(self, setting: str | None, domain_id: str) -> Path:
+        """settings/<S>/world/domains/<id>: where stage 1 of a domain is saved."""
+        if not setting:
+            raise ValueError("domains belong to a setting: pick one first")
+        world = self.world.world_dir(setting)
+        if world is None or world.parent.name != setting:
+            raise FileNotFoundError(f"setting '{setting}' has no saved world map (settings/{setting}/world)")
+        if not domain_id or slug(domain_id) != domain_id:
+            raise ValueError(f"bad domain id '{domain_id}'")
+        return world / "domains" / domain_id
+
+    def _domain_request(self, setting: str, nation: dict) -> dict:
+        nations = self.merged("nations", setting)
+        resources = list(self.merged("resources", setting).values())
+        request = {"domain": {"id": nation["id"], "name": nation.get("name", nation["id"]),
+                              "map_regions": sorted(set(nation.get("map_regions") or []))},
+                   "resources": resources,
+                   "nations": {k: sorted(v.get("map_regions") or []) for k, v in sorted(nations.items())}}
+        request["inputs_hash"] = hashlib.sha1(json.dumps(request, sort_keys=True).encode("utf-8")).hexdigest()[:16]
+        return request
+
+    def domain(self, setting: str | None, domain_id: str) -> dict:
+        """The saved stage 1 of a domain ({"summary": None} if never generated), and whether the
+        resources or the territory changed since (``stale``)."""
+        path = self.domain_dir(setting, domain_id) / "summary.json"
+        if not path.is_file():
+            return {"summary": None}
+        summary = read_json(path)
+        nation = self.merged("nations", setting).get(domain_id)
+        stale = nation is None or summary.get("inputs_hash") != self._domain_request(setting, nation)["inputs_hash"]
+        return {"summary": summary, "stale": stale}
+
+    def domain_image(self, setting: str | None, domain_id: str, name: str) -> Path:
+        if not re.fullmatch(r"(map|geo|res_[a-z0-9_]+)\.png", name or ""):
+            raise PermissionError(f"not a domain image: {name}")
+        path = self.domain_dir(setting, domain_id) / name
+        if not path.is_file():
+            raise FileNotFoundError(f"no image {name} for '{domain_id}': generate it first")
+        return path
+
+    def generate_domain(self, setting: str | None, domain_id: str) -> dict:
+        """Stage 1 of a domain: what every cell of its map regions contains (saved once in
+        settings/<S>/world/domains/<id>/), then one named region entry per map region."""
+        out = self.domain_dir(setting, domain_id)
+        nation = self.merged("nations", setting).get(domain_id)
+        if nation is None:
+            raise KeyError(f"no nation '{domain_id}' in {setting}")
+        if nation.get("kind") != "domain":
+            raise ValueError(f"'{nation.get('name', domain_id)}' is a {nation.get('kind')}, not a domain")
+        if not nation.get("map_regions"):
+            raise ValueError("pick the domain's map regions on the globe first (Territory)")
+        if not nation.get("main_species"):
+            raise ValueError("choose the domain's main species first: its name generator names the regions")
+        book, kind = self._region_namer(setting, nation["main_species"])
+        request = self._domain_request(setting, nation)
+        request.update(world_dir=str(self.world.world_dir(setting)), out_dir=str(out))
+        script = self.root / "mcp_servers" / "fantasy_kingdoms" / "generate_domain.py"
+        if not script.is_file():
+            raise FileNotFoundError("mcp_servers/fantasy_kingdoms/generate_domain.py is missing")
+        out.mkdir(parents=True, exist_ok=True)
+        req_path = out / "request.json"
+        req_path.write_text(json.dumps(request, ensure_ascii=False), encoding="utf-8")
+        proc = subprocess.run([sys.executable, str(script), str(req_path)], capture_output=True, text=True, timeout=1800)
+        if proc.returncode != 0:
+            last = (proc.stderr.strip().splitlines() or ["unknown error"])[-1]
+            hint = (" Install the map generator's packages: pip install numpy scipy networkx"
+                    if "ModuleNotFoundError" in proc.stderr else "")
+            raise RuntimeError(f"generating the domain failed: {last}.{hint}")
+        summary = read_json(out / "summary.json")
+        regions = self.name_domain_regions(setting, nation, summary, book, kind)
+        return {"summary": summary, "stale": False, **regions}
+
+    def _region_namer(self, setting: str | None, species: str):
+        """(NameBook, kind of names) for a species' regions: its 'region' names if its lists have
+        some, else its settlement names. Raises if the species has no name lists."""
+        if self.names is None:
+            raise FileNotFoundError("core/homebrew_rules/names.py is missing")
+        book = self.names.NameBook(self.data_dir, setting, self.settings_dir)
+        if species not in book.species:
+            raise KeyError(f"no species '{species}'")
+        try:
+            ids = book.species_lists(species, "settlement")
+            kinds = book.kinds(ids)
+        except KeyError as exc:
+            raise ValueError(f"{exc.args[0]}: give the species name lists in its Names section first") from None
+        kind = "region" if "region" in kinds else "settlement"
+        if kind not in kinds:
+            raise ValueError(f"the name lists of '{species}' ({', '.join(ids)}) have no settlement names")
+        return book, kind
+
+    def name_domain_regions(self, setting: str, nation: dict, summary: dict, book=None, kind: str | None = None) -> dict:
+        """One region entry (settings/<S>/data/regions/<id>.json) per map region of the domain that has
+        none yet, named by the main species' generator. Existing regions keep their name and text."""
+        if book is None:
+            book, kind = self._region_namer(setting, nation["main_species"])
+        regions = self.merged("regions", setting)
+        owner = {}
+        for r in regions.values():
+            if r.get("nation") == nation["id"]:
+                for m in r.get("map_regions") or []:
+                    owner.setdefault(int(m), r["id"])
+        rows = {int(r["map_region"]): r for r in summary.get("regions", [])}
+        todo = [m for m in sorted(set(nation.get("map_regions") or [])) if m not in owner]
+        taken_names = {str(r.get("name", "")).lower() for r in regions.values()}
+        taken_ids = set(regions)
+        names: list[str] = []
+        seed = int(hashlib.sha1(nation["id"].encode("utf-8")).hexdigest()[:8], 16)
+        for attempt in range(6):
+            if len(names) >= len(todo):
+                break
+            for name in book.for_species(nation["main_species"], kind, max(12, 2 * len(todo)), seed=seed + attempt,
+                                         min_length=4):
+                if name.lower() not in taken_names:
+                    taken_names.add(name.lower())
+                    names.append(name)
+        created = []
+        for m, name in zip(todo, names):
+            rid = slug(unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode("ascii"))
+            rid = rid if re.match(r"[a-z]", rid) else f"region_{m}"
+            if rid in taken_ids:
+                rid = f"{rid}_{m}"
+            taken_ids.add(rid)
+            data = {"id": rid, "name": name, "nation": nation["id"], "map_regions": [m]}
+            row = rows.get(m) or {}
+            if row.get("terrain"):
+                data["terrain"] = row["terrain"]
+            if row.get("climate"):
+                data["climate"] = row["climate"]
+            err = self.validate("regions", data)
+            if err:
+                raise ValueError(f"region '{name}' would not be valid: {err}")
+            self._write(self.target_file("regions", setting, data), data)
+            created.append({"id": rid, "name": name, "map_region": m})
+        return {"created": created, "kept": [{"id": owner[m], "map_region": m} for m in sorted(owner)],
+                "unnamed": todo[len(names):]}
 
     def validation_available(self) -> bool:
         return bool(self.schemas and self.schemas.available())
@@ -280,7 +463,10 @@ class Store:
                 else -d["years_ago"] if isinstance(d.get("years_ago"), int) else None,
                 "summary": d.get("summary", "") if isinstance(d.get("summary", ""), str) else "",
                 "status": d.get("status", ""), "error": e.get("error"),
-                **({"map_regions": d.get("map_regions") or []} if kind == "nations" else {}), **flags}
+                **({"map_regions": d.get("map_regions") or []} if kind in ("nations", "regions") else {}),
+                **({"naming_lists": sorted({*(d.get("naming") or {}).get("lists", []),
+                                            *(d.get("naming") or {}).get("settlement_lists", [])})}
+                   if kind == "species" and isinstance(d.get("naming"), dict) else {}), **flags}
 
     def get(self, rel: str, index) -> dict:
         content = read_json(self.resolve(rel))
@@ -568,6 +754,11 @@ class Handler(BaseHTTPRequestHandler):
                 self._send(HTTPStatus.OK, s.world.texture(q.get("setting") or None, layer).read_bytes(), "image/png")
             elif url.path == "/api/world/region_info":
                 self._json(s.world.region_info(q.get("setting") or None))
+            elif url.path == "/api/domain":
+                self._json(s.domain(q.get("setting") or None, q.get("id", "")))
+            elif url.path == "/api/domain/image":
+                path = s.domain_image(q.get("setting") or None, q.get("id", ""), q.get("name", ""))
+                self._send(HTTPStatus.OK, path.read_bytes(), "image/png")
             else:
                 self._json({"error": "not found"}, HTTPStatus.NOT_FOUND)
         self._guard(run)
@@ -591,6 +782,11 @@ class Handler(BaseHTTPRequestHandler):
                 if err and not b.get("force"):
                     return self._json({"error": err, "invalid": True}, HTTPStatus.BAD_REQUEST)
                 self._json(s.save(b["kind"], b["data"], b.get("setting") or None, b.get("file"), b.get("index")))
+            elif url.path == "/api/names":
+                self._json(s.generate_names(b.get("setting") or None, b.get("kind") or "person", int(b.get("count") or 12),
+                                            b.get("seed"), b.get("lists"), b.get("species"), b.get("name_list")))
+            elif url.path == "/api/domain/generate":
+                self._json(s.generate_domain(b.get("setting") or None, b.get("id", "")))
             elif url.path == "/api/derived":
                 self._json(s.derived(b["data"], b.get("setting") or None))
             elif url.path == "/api/delete":

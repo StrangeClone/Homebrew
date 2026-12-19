@@ -5,7 +5,8 @@
   "sea_keep": 0.1,
   "warp_amplitude": 0.006,
   "min_island": 40,
-  "world_seed": 23
+  "world_seed": 23,
+  "fixed_seeds": true
  },
  "regions": [
   {
@@ -6754,6 +6755,22 @@
   },
   {
    "id": 1686,
+   "kind": "sea"
+  },
+  {
+   "id": 1687,
+   "kind": "sea"
+  },
+  {
+   "id": 1688,
+   "kind": "land"
+  },
+  {
+   "id": 1689,
+   "kind": "land"
+  },
+  {
+   "id": 1690,
    "kind": "sea"
   }
  ]

@@ -1,0 +1,24 @@
+[
+  {
+    "id": "purple_horn",
+    "name": "Purple Horn",
+    "kind": "land",
+    "source": "plant",
+    "category": "precious",
+    "land_use": "arable",
+    "summary": "A tall, beautiful flower, whose petals can be dried and smoked for relaxation",
+    "description": "The Purple Horn is a beautiful flower which grows on tall stems. Every can yields a handful of petals which, when dried, can be smoked in pipes for relaxing effect. As far as it is known, its use does not involve long term effects, which makes it preferable to tobacco. It is considered by many a luxury, since it only grows in a very specific tropical climate and all the attempts at adapting it to other areas has failed.",
+    "requires_tech": "primitive",
+    "frequency": 12,
+    "occurrence": {
+      "biomes": {
+        "tropical_seasonal_forest": 1
+      },
+      "other_biomes": 0,
+      "latitude": [
+        0,
+        20
+      ]
+    }
+  }
+]

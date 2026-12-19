@@ -1,0 +1,25 @@
+{
+  "id": "dorg",
+  "name": "Dorg",
+  "group": "taaz",
+  "summary": "People of the mountains of Taaz, living in citadels dug in the hard rock",
+  "description": "The Dorg is a specie of the Taaz group which actually still lives in the Taaz mountains. Their settlements, some of which date back to the first era, are built on mountainsides and organised in multiple vertical levels, both dug under the surface, directly in the rock, and built above the surface in very tall towers. Their architecture is considered among the most beautiful on the planet.\nTheir appearance have changed little across the millennia, just like their culture, since they have relatively long lifespans and a long tradition for studying and preserving their knowledge and literature.",
+  "ability_bonuses": {
+    "intelligence": 2,
+    "strength": 1
+  },
+  "appearance": "They have short and robust bodies like all the Taaz. They usually have round faces with flat noses, large cheekbones and square chins. They tend to have clear fur, ranging from platinum white to dark blonde, and dark eyes. Their arms and legs are very strong, having evolved to move on the mountains.",
+  "languages": [
+    "Dorg"
+  ],
+  "culture": "Their culture encourages the study of all kinds of knowledge, but especially history, literature and architecture. Also, many cities have their own specific field of knowledge where they excel. Every Dorg is expected to train seriously in the profession they have chosen, to improve constantly and always do their best to do high quality job. Laziness is frowned upon.",
+  "free_skills": {
+    "knowledge": 1
+  },
+  "lifespan": {
+    "maturity": 20,
+    "max": 200,
+    "text": "They reach maturity at the age of 20-25, and can live up to 200 years."
+  },
+  "language_notes": "Their language is a complex one, with intricate grammar and various tones for every vowel. Their letters have no curves, as anciently they used to engrave them on the stone. Since instruction is compulsory for all the Dorgs, they all know how to write and read."
+}

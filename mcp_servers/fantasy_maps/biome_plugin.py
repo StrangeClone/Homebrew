@@ -38,6 +38,7 @@ Biome classification
 Ocean cells are classified first by depth:
   DEEP_OCEAN   h < -3000
   OCEAN        -3000 ≤ h < 0
+  ICE_PACK     sea where the mean sea-level temperature (± an irregular edge) is below ICE_TEMP_C (−15 °C)
 
 Land biomes (14) are picked by temperature × precipitation thresholds:
   TROPICAL_RAINFOREST
@@ -51,7 +52,8 @@ Land biomes (14) are picked by temperature × precipitation thresholds:
   COLD_DESERT
   BOREAL_FOREST           (Taiga)
   TUNDRA
-  ICE_CAP
+  ICE_CAP                 (polar land below ICE_TEMP_C at sea level: ice sheets,
+                           whatever the precipitation; also very cold, dry plateaus)
   ALPINE                  (very high altitude regardless of latitude)
   WETLAND                 (low, flat, coastal — heuristic)
 
@@ -93,6 +95,7 @@ class Biome(IntEnum):
     ICE_CAP                     = 13
     ALPINE                      = 14
     WETLAND                     = 15
+    ICE_PACK                    = 16    # frozen sea
 
 
 # RGB colours for each biome (for quick visualisation)
@@ -113,7 +116,42 @@ BIOME_COLOURS: dict[Biome, tuple[int, int, int]] = {
     Biome.ICE_CAP:                     (230, 240, 255),
     Biome.ALPINE:                      (210, 205, 200),
     Biome.WETLAND:                     ( 70, 130, 100),
+    Biome.ICE_PACK:                    (200, 222, 240),
 }
+
+#: mean sea-level temperature (°C) below which the sea freezes into pack ice and polar land is under an ice sheet
+ICE_TEMP_C = -15.0
+
+
+ICE_EDGE_NOISE_C = 5.0     # amplitude (°C) of the noise that makes the ice edge irregular
+ICE_UPLAND_C = 3.0         # land up to this much warmer at sea level is iced where its altitude makes it cold enough
+_ICE_RNG = np.random.default_rng(271828)
+_ICE_DIRS = _ICE_RNG.standard_normal((6, 3))
+_ICE_DIRS /= np.linalg.norm(_ICE_DIRS, axis=1, keepdims=True)
+_ICE_FREQ = _ICE_RNG.uniform(4.0, 14.0, 6)
+_ICE_PHASE = _ICE_RNG.uniform(0, 2 * np.pi, 6)
+
+
+def _ice_edge_noise(points: np.ndarray) -> np.ndarray:
+    """Smooth noise in [-1, 1] on the unit sphere (sum of a few plane waves), fixed for every world."""
+    n = np.sin((points @ _ICE_DIRS.T) * _ICE_FREQ + _ICE_PHASE).sum(axis=-1)
+    return n / np.sqrt(len(_ICE_FREQ) / 2) / 2.5
+
+
+def _polar_ice(lat_rad: np.ndarray, altitude: np.ndarray | None = None, points: np.ndarray | None = None) -> np.ndarray:
+    """
+    True where there is polar ice: the sea-level temperature of _temperature_index (plus the edge noise,
+    with ``points``) below ICE_TEMP_C. With ``altitude`` the land uses its own temperature (lapse rate),
+    within ICE_TEMP_C + ICE_UPLAND_C at sea level: low polar coasts can be ice-free and the uplands near the
+    edge are iced, like Greenland.
+    """
+    t0 = -30.0 + 62.0 * np.cos(lat_rad) ** 2
+    if points is not None:
+        t0 = t0 + ICE_EDGE_NOISE_C * _ice_edge_noise(points)
+    if altitude is None:
+        return t0 < ICE_TEMP_C
+    t = np.where(altitude > 0, t0 - 0.0065 * np.maximum(altitude, 0), t0)
+    return np.where(altitude > 0, (t < ICE_TEMP_C) & (t0 < ICE_TEMP_C + ICE_UPLAND_C), t0 < ICE_TEMP_C)
 
 
 # ---------------------------------------------------------------------------
@@ -257,7 +295,8 @@ def compute_moisture(mesh: np.ndarray, heights: np.ndarray, verbose: bool = Fals
     prevailing wind (both regimes, weighted, near 30° and 60°). Each ray stops at the sea and gives
         exp(-distance / decay_km) * exp(-max(0, highest ground on the way - own height) / barrier_m)
     (rays that meet no sea within max_km use max_km). The moisture of a point is the weighted mean of
-    its rays, smoothed over neighbouring land points. Sea points get 1.
+    its rays, smoothed over neighbouring land points. Sea points get 1. Pack ice (_polar_ice) is no
+    source of moisture: rays cross it as if it were land.
     """
     from scipy.spatial import cKDTree
     p = {**MOISTURE_PARAMS, **params}
@@ -266,6 +305,7 @@ def compute_moisture(mesh: np.ndarray, heights: np.ndarray, verbose: bool = Fals
     if not len(land):
         return moisture
     tree = cKDTree(mesh)
+    wet = (heights <= 0) & ~_polar_ice(_latitude(mesh), heights, mesh)          # open sea
     pts = mesh[land]
     fan = np.radians(p['fan_deg']) * np.array([-2, -1, 0, 1, 2])
     fan_w = np.array([0.5, 1.0, 1.0, 1.0, 0.5])
@@ -290,7 +330,7 @@ def compute_moisture(mesh: np.ndarray, heights: np.ndarray, verbose: bool = Fals
         t = k * step
         idx = tree.query(np.cos(t) * start[active] + np.sin(t) * ray_dir[active], workers=-1)[1]
         h = heights[idx]
-        sea = h <= 0
+        sea = wet[idx]
         dist[active[sea]] = k * p['step_km']
         keep = ~sea
         hmax[active[keep]] = np.maximum(hmax[active[keep]], h[keep])
@@ -319,10 +359,13 @@ def _classify(
     altitude: np.ndarray,
     temperature: np.ndarray,
     precipitation: np.ndarray,
+    lat_rad: np.ndarray | None = None,
+    points: np.ndarray | None = None,
 ) -> np.ndarray:
     """
     Classify pixels into Biome values.
-    All input arrays are flat (1-D) with the same length.
+    All input arrays are flat (1-D) with the same length. With ``lat_rad`` the polar ice is added:
+    ICE_PACK on the sea and ICE_CAP on the land (see _polar_ice; pass the unit-sphere ``points`` too for an irregular edge).
     """
     result = np.full(altitude.shape, Biome.OCEAN, dtype=np.int32)
 
@@ -343,6 +386,7 @@ def _classify(
     # Ice cap — very cold AND low precipitation (high-lat plateau / polar)
     ice = land & ~alpine & (T < 0.18) & (P < 0.30)
     result[ice] = Biome.ICE_CAP
+    polar = _polar_ice(lat_rad, altitude, points) if lat_rad is not None else np.zeros(altitude.shape, bool)
 
     # Tundra — cold, slightly more precipitation than ice
     tundra = land & ~alpine & (T < 0.25) & ~ice
@@ -385,6 +429,11 @@ def _classify(
         Biome.BOREAL_FOREST, Biome.TEMPERATE_GRASSLAND,
     ])
     result[wetland_candidate & forest_grassland] = Biome.WETLAND
+
+    # Polar ice: pack ice on the sea, ice sheets on the land (cold enough at sea level, so the
+    # mountains under them are ice too rather than alpine)
+    result[ocean_mask & polar] = Biome.ICE_PACK
+    result[land & polar] = Biome.ICE_CAP
 
     return result
 
@@ -473,7 +522,7 @@ class BiomePlugin(MapPlugin):
         T    = _temperature_index(lat, flat_heights)
         P    = _precipitation_index(lat, flat_heights, self.moisture_at(flat_points))
 
-        flat_biomes = _classify(flat_heights, T, P)
+        flat_biomes = _classify(flat_heights, T, P, lat, flat_points)
         return flat_biomes.reshape(W, H)
 
     # ------------------------------------------------------------------

@@ -109,10 +109,17 @@ class RegionManager(MapPlugin):
     warp_amplitude : float         domain warp strength, in radians (0 disables it)
     min_island     : int           mesh points an unseeded land mass or water body needs to become
                                    a region of its own
+    seeds          : (R, 3) array  optional: grow the regions from these seeds, in this order, instead of
+                                   drawing new ones (pass the ``seeds`` of a previous build to rebuild after
+                                   the altitudes changed: region i stays region i). Islands or water bodies
+                                   no seed reaches get new ids after them.
+    seed_is_sea    : (R,) bool     with ``seeds``: the kind each region must keep. A seed that now lies on
+                                   the other kind moves to the nearest mesh point of its own kind.
     """
 
     def __init__(self, world, n_seeds: int = 5000, n_mesh: int = 1_000_000, sea_keep: float = 0.1,
-                 warp_amplitude: float = 0.006, min_island: int = 40, verbose: bool = False):
+                 warp_amplitude: float = 0.006, min_island: int = 40, verbose: bool = False,
+                 seeds: np.ndarray | None = None, seed_is_sea: np.ndarray | None = None):
         super().__init__('regions')
         self.__world = world
         self.__verbose = verbose
@@ -121,6 +128,11 @@ class RegionManager(MapPlugin):
                          'warp_amplitude': warp_amplitude, 'min_island': min_island,
                          'world_seed': int(world.seed)}
         self.__notes: dict[int, dict] = {}
+        self.__fixed_seeds = None if seeds is None else (np.asarray(seeds, dtype=np.float64),
+                                                         np.asarray(seed_is_sea, dtype=bool))
+        self.moved_seeds: dict[int, float] = {}    # with fixed seeds: region -> distance its seed moved (km)
+        if seeds is not None:
+            self.__params['fixed_seeds'] = True
         self.__build()
 
     # ------------------------------------------------------------------
@@ -264,6 +276,8 @@ class RegionManager(MapPlugin):
         self.__biome = d['biome'].astype(int)
         if 'biome_share' in d:
             self.__biome_share = d['biome_share'].astype(np.float64)
+            if self.__biome_share.shape[1] < len(Biome):     # saved before biomes were added to the list
+                self.__biome_share = np.pad(self.__biome_share, ((0, 0), (0, len(Biome) - self.__biome_share.shape[1])))
         else:   # saved before biome shares existed: the dominant biome only
             self.__biome_share = np.zeros((len(self.__biome), len(Biome)))
             self.__biome_share[np.arange(len(self.__biome)), self.__biome] = 1.0
@@ -305,11 +319,14 @@ class RegionManager(MapPlugin):
         dist, nbr = tree.query(mesh, k=7)
         dist, nbr = dist[:, 1:], nbr[:, 1:]
 
-        # ---- seeds: every land seed, sea_keep of the sea seeds
-        seeds = _random_dirs(p['n_seeds'], rng)
-        seed_nodes = tree.query(seeds)[1]
-        keep = land[seed_nodes] | (rng.random(len(seeds)) < p['sea_keep'])
-        seed_nodes = np.unique(seed_nodes[keep])          # two seeds on one mesh point count once
+        # ---- seeds: every land seed, sea_keep of the sea seeds (or the given ones, in their order)
+        if self.__fixed_seeds is not None:
+            seed_nodes = self.__place_fixed_seeds(mesh, tree, land)
+        else:
+            seeds = _random_dirs(p['n_seeds'], rng)
+            seed_nodes = tree.query(seeds)[1]
+            keep = land[seed_nodes] | (rng.random(len(seeds)) < p['sea_keep'])
+            seed_nodes = np.unique(seed_nodes[keep])          # two seeds on one mesh point count once
         self.__log(f'seeds: {int(land[seed_nodes].sum())} land, {int((~land[seed_nodes]).sum())} sea')
 
         # ---- step costs; only edges joining two points of the same kind exist
@@ -383,6 +400,35 @@ class RegionManager(MapPlugin):
         self.__extract_borders(mesh, owner)
         self.__log(f'borders: {len(self.__pairs)} polylines, {len(self.__vertices)} vertices')
 
+    def __place_fixed_seeds(self, mesh: np.ndarray, tree: cKDTree, land: np.ndarray) -> np.ndarray:
+        """Mesh node of each given seed, on the kind (land / sea) its region must keep, two seeds never sharing one."""
+        seeds, is_sea = self.__fixed_seeds
+        nodes = tree.query(_normalize(seeds))[1]
+        used: set[int] = set()
+        kind_trees = {}
+        for i in range(len(nodes)):
+            want_land = not is_sea[i]
+            node = int(nodes[i])
+            if land[node] != want_land or node in used:
+                if want_land not in kind_trees:
+                    idx = np.flatnonzero(land == want_land)
+                    kind_trees[want_land] = (idx, cKDTree(mesh[idx]))
+                idx, kt = kind_trees[want_land]
+                k = 8
+                while True:
+                    cand = idx[np.atleast_1d(kt.query(mesh[node], k=min(k, len(idx)))[1])]
+                    free = [c for c in cand.tolist() if c not in used]
+                    if free or k >= len(idx):
+                        break
+                    k *= 4
+                new = free[0]
+                self.moved_seeds[i] = float(np.arccos(np.clip(mesh[new] @ mesh[node], -1, 1)) * PLANET_RADIUS_KM)
+                node = new
+            used.add(node)
+            nodes[i] = node
+        self.__log(f'fixed seeds: {len(nodes)}, {len(self.moved_seeds)} moved to keep their kind')
+        return nodes.astype(np.int64)
+
     def update_biomes(self, heights: np.ndarray | None = None):
         """
         (Re)computes biome, biome_share and moisture of every region from the world's altitudes and
@@ -399,7 +445,7 @@ class RegionManager(MapPlugin):
         bio = world.get_plugin('biomes') if hasattr(world, 'get_plugin') else None
         moisture = bio.moisture_at(mesh) if bio is not None and hasattr(bio, 'moisture_at') else None
         lat = _latitude(mesh)
-        biomes = _classify(heights, _temperature_index(lat, heights), _precipitation_index(lat, heights, moisture))
+        biomes = _classify(heights, _temperature_index(lat, heights), _precipitation_index(lat, heights, moisture), lat, mesh)
         n_b = len(Biome)
         per_biome = np.bincount(owner * n_b + biomes, minlength=n_reg * n_b).reshape(n_reg, n_b)
         self.__biome = per_biome.argmax(axis=1)

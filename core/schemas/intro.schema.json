@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://homebrew.local/schemas/intro.schema.json",
   "title": "Category introduction",
-  "description": "The introduction to one category of the editor's tree (e.g. the world, the pantheons, the history). Its id is the category's key: world, history, pantheons, deities, species_groups, species, eras, events, nations, regions, places, calendar, or a rules kind such as spells. One file per category in <layer>/intros/<id>.json.",
+  "description": "The introduction to one category of the editor's tree (e.g. the world, the pantheons, the history). Its id is the category's key: world, history, pantheons, deities, species_groups, species, eras, events, nations, regions, places, resources, calendar, or a rules kind such as spells. One file per category in <layer>/intros/<id>.json.",
   "type": "object",
   "required": [
     "id",

@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://homebrew.local/schemas/nation.schema.json",
-  "title": "Nation or area",
-  "description": "A kingdom, empire, tribe or any other political or geographic area, at the top of the world tree. Regions point to it. One file per nation in <layer>/nations/<id>.json.",
+  "title": "Domain or area",
+  "description": "A domain (any independent political territory: kingdom, empire, republic, tribe...) or a geographic area (continent, sea, wilderness), at the top of the world tree. Regions point to it. One file per nation in <layer>/nations/<id>.json.",
   "type": "object",
   "required": [
     "id",
@@ -23,18 +23,14 @@
     },
     "kind": {
       "enum": [
-        "empire",
-        "kingdom",
-        "republic",
-        "city_state",
-        "theocracy",
-        "tribe",
-        "confederation",
+        "domain",
         "wilderness",
         "continent",
         "area",
+        "sea",
         "other"
-      ]
+      ],
+      "description": "domain: any independent political territory; what kind of state it is goes in 'government' (empire, kingdom, republic, city state, theocracy, tribe, confederation...). The others are geographic areas."
     },
     "summary": {
       "$ref": "common.schema.json#/$defs/summary"
@@ -53,7 +49,8 @@
       "description": "Ids of the regions of the world map (the provinces built by the regions plugin in settings/<setting>/world) that make up its territory. Pick them on the globe."
     },
     "government": {
-      "type": "string"
+      "type": "string",
+      "description": "For a domain: the kind of state and how it is ruled, e.g. 'empire', 'elective kingdom', 'merchant republic', 'tribal confederation'."
     },
     "ruler": {
       "type": "string",
@@ -69,6 +66,10 @@
         "$ref": "common.schema.json#/$defs/id"
       },
       "description": "Ids of the main species living there."
+    },
+    "main_species": {
+      "$ref": "common.schema.json#/$defs/id",
+      "description": "For a domain: id of its main species. Its name generator (the species' naming lists) names the regions the kingdom generator makes, and later its towns."
     },
     "religion": {
       "type": "array",

@@ -1,0 +1,37 @@
+{
+  "id": "shaazan",
+  "name": "Shaazan",
+  "group": "reptilian",
+  "summary": "Lizard-like creatures of the Shaysh Jungles",
+  "description": "The most numerous specie in the Reptilian group, they are commonly found the Shaysh Jungles, in the territory of the Red Fang Empire. They are concentrated in its cities, built around the great stone temples of the Snake. Smaller communities live around mines, fortresses and factories. In deepest zones of the jungle exist isolated tribes that are formally part of the Red Fang Empire, but actually live on their own hunting and gathering.\nA Shaazan outside the Shaysh jungles is rare, especially since they struggle in colder climates, but some independent tribes live in the jungles of Oriental Azuria.",
+  "appearance": "Being reptiles, their bodies are covered in scales. The most usual colour is dark green, but many also naturally grow scales of other colours, usually grey or lighter green, that create patterns on their faces and backs. They have yellow or green eyes, with thin pupils. Their bodies have agile limbs with short claws that allow them to climb trees.",
+  "ability_bonuses": {
+    "dexterity": 2,
+    "wisdom": 1
+  },
+  "culture": "The culture of the Shaazan is tightly bound to the cult of the Ancient Snake and to the Red Fang Empire. Their society indoctrinate the young into serving their empire their whole lives in all the ways they can. They believe that the reptilian species are superior to all the others and should subjugate them. They make extensive use of slaves captured in the territories around the Red Fang Empire.\nIndependent tribes, instead, are usually isolationists. Those tribes that formally are inside the Red Fang Empire have really weak to no indoctrination and therefore are able to see the fanaticism of those who live in the cities for what it is. So, they tend to interact with them as little as possible. The tribes that live outside the Red Fang Empire are isolationists too, but for a different reason: other species often treats them with suspect or hostility because of the reputation of the followers of the Snake, forcing them to live in wild areas and to avoid contacts with the civilised areas.",
+  "language_notes": "The Shaazan language is made of hisses, clicks and vowels. Their mouths have a different anatomy with respect to those of the Maikan and Taaz groups, so it almost impossible for species of other groups to speak Shaazan (even if nothing prevents them from learning to understand it). On the other hand, upper class Shaazan are known are known to learn languages of other species, if this helps them politically. Since they are missing lips, they are unable to pronounce some consonants, but their voices are usually understandable.\nThe Shaazan language has a complex and very ancient pictographic scripture, invented by the Ancient Snake, only known by priests and nobles.",
+  "languages": [
+    "Shaazan"
+  ],
+  "lifespan": {
+    "maturity": 12,
+    "max": 70,
+    "text": "They lay eggs that hatch in a year. Reaches maturity in 12-15 years, lives to 60 or 70 years."
+  },
+  "traits": [
+    {
+      "name": "Cold-Blooded",
+      "text": "Their metabolism is unsuitable to work in temperatures under 10 degrees. If temperature drops under such threshold, they become confused."
+    },
+    {
+      "name": "Caste Society ",
+      "text": "The society of the Shaazans inside the Red Fang Empire is very rigid and endogamic. Every individual has the same role inside the society as their parents, and is trained since their birth for such role. Every Shaazan gain a free level in the skill relevant for such role."
+    },
+    {
+      "name": "Climbing Claws",
+      "text": "The Shaazans have claws that are too small to be used as weapons but that allow them to climb vertical walls with half their walking speed without any skill check."
+    }
+  ],
+  "free_skills": {}
+}

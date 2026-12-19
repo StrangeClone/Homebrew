@@ -1,0 +1,12 @@
+{
+  "id": "middle_sea",
+  "name": "The Middle Sea",
+  "kind": "sea",
+  "map_regions": [
+    285,
+    293,
+    333,
+    380
+  ],
+  "summary": "Sea enclosed by the Nalan islands"
+}

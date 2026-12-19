@@ -1,0 +1,18 @@
+{
+  "id": "north_azurian_ocean",
+  "name": "Northern Azurian Ocean",
+  "kind": "sea",
+  "map_regions": [
+    517,
+    530,
+    539,
+    547,
+    554,
+    559,
+    603,
+    620,
+    686,
+    763
+  ],
+  "summary": "Warm ocean south of Azuria"
+}

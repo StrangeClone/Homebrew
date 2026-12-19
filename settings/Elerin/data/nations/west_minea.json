@@ -1,0 +1,25 @@
+{
+  "id": "west_minea",
+  "name": "Occidental Minea Ocean",
+  "kind": "sea",
+  "map_regions": [
+    99,
+    104,
+    119,
+    151,
+    238,
+    267,
+    314,
+    319,
+    399,
+    413,
+    469,
+    485,
+    499,
+    503,
+    508,
+    580,
+    613
+  ],
+  "summary": "Wide Ocean going from Azuria to the Silver Wall Mountains"
+}

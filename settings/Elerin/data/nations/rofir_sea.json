@@ -1,0 +1,17 @@
+{
+  "id": "rofir_sea",
+  "name": "The Rofiran Sea",
+  "kind": "sea",
+  "map_regions": [
+    397,
+    443,
+    450,
+    479,
+    484,
+    500,
+    583,
+    593,
+    641
+  ],
+  "summary": "Sea between Rofir and Nalan"
+}

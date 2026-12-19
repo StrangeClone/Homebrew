@@ -21,10 +21,6 @@
   "language_notes": "The Naks have no mouth and do not communicate with sounds, only with telepathy, with other species or their own kind. Anciently, their Empire used to write down magical glyphs when they needed to preserve knowledge. Such glyphs were wrote by a (relatively) simple spell on a surface, and required a *Magic Reading* spell to be read. Each glyph encodes a single concept, and different glyphs are connected by other glyphs stating the relationships between the concepts. Since their thoughts are really complex to follow for mortals, mortals trying to read such glyphs with magic usually experience serious difficulties to follow the multiple, entangled chains of thoughts typical of Nakan writing.",
   "traits": [
     {
-      "name": "Ability bonuses",
-      "text": "Intelligence +8, Wisdom +5"
-    },
-    {
       "name": "Eidetic memory",
       "text": "A Nak never forgets anything, remembers every detail of every moment of their immortal lifespan"
     },
@@ -42,7 +38,7 @@
     },
     {
       "name": "Telepathic being",
-      "text": "A Nak does not speak any language, communicates by casting"
+      "text": "A Nak does not speak any language, communicates by projecting their thoughts directly into the mind of the others"
     }
   ]
 }

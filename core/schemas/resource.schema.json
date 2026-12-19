@@ -1,0 +1,347 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://homebrew.local/schemas/resource.schema.json",
+  "title": "Natural resource",
+  "description": "Something the land offers, and how the kingdom generator spreads it over the world map. 'land' resources (farmland, pasture, forest, fishing grounds) say how much of a cell can be farmed, grazed, logged or fished; 'cultivated' resources are domesticated crops and livestock, which share that farmed and grazed land in proportion to how well they grow there; 'deposit' resources (a mine, a quarry, a grove of a rare wild plant, the range of a wild beast) are drawn as point sites. A list in <layer>/resources.json; settings add or override entries by id.",
+  "type": "object",
+  "required": [
+    "id",
+    "name",
+    "kind"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "biome": {
+      "enum": [
+        "tropical_rainforest",
+        "tropical_seasonal_forest",
+        "tropical_savanna",
+        "hot_desert",
+        "subtropical_shrubland",
+        "temperate_rainforest",
+        "temperate_deciduous_forest",
+        "temperate_grassland",
+        "cold_desert",
+        "boreal_forest",
+        "tundra",
+        "ice_cap",
+        "alpine",
+        "wetland",
+        "ocean",
+        "deep_ocean"
+      ],
+      "description": "Biome of the world map (fantasy_maps biome_plugin), lower case."
+    },
+    "terrain": {
+      "enum": [
+        "mountains",
+        "hills",
+        "plains",
+        "floodplain",
+        "river",
+        "lake",
+        "coast",
+        "shelf_sea",
+        "volcanic_belt",
+        "convergent_boundary",
+        "divergent_boundary",
+        "old_shield",
+        "sedimentary_basin",
+        "arid_basin"
+      ],
+      "description": "Terrain class of a map cell. Exactly one of mountains, hills or plains applies to every cell (from its local relief); the others are extra tags a cell may have or not. volcanic_belt is a kind of ground over a plate collision, not a volcano."
+    },
+    "range": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      },
+      "minItems": 2,
+      "maxItems": 2,
+      "description": "[min, max]."
+    },
+    "area_filter": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "nations": {
+          "type": "array",
+          "items": {
+            "$ref": "common.schema.json#/$defs/id"
+          },
+          "uniqueItems": true,
+          "description": "Nation or continent ids (their map_regions)."
+        },
+        "map_regions": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "uniqueItems": true,
+          "description": "World-map region ids."
+        }
+      }
+    },
+    "occurrence": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Where it appears or grows. The generator gives every map cell a score: biome weight × the weight of every terrain class the cell has × temperature and rainfall factors, or 0 if a hard limit fails. For land resources the score scales the yield; for cultivated ones it decides how much of the cell's farmed or grazed land they get; for deposits it scales the chance of a site (chance = 1 − e^(−frequency × cell area / 10,000 km² × score)).",
+      "properties": {
+        "biomes": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/biome"
+          },
+          "additionalProperties": {
+            "type": "number",
+            "minimum": 0
+          },
+          "description": "Weight per biome (1 = normal, 0 = never)."
+        },
+        "other_biomes": {
+          "type": "number",
+          "minimum": 0,
+          "default": 0,
+          "description": "Weight of the biomes not listed above."
+        },
+        "terrain": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/terrain"
+          },
+          "additionalProperties": {
+            "type": "number",
+            "minimum": 0
+          },
+          "description": "Multiplier per terrain class. A cell with several listed classes multiplies them all (e.g. gold: convergent_boundary 5 × river 3 = 15)."
+        },
+        "requires": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/terrain"
+          },
+          "uniqueItems": true,
+          "description": "Hard limit: the cell must have at least one of these classes (fishing needs coast, lake or river)."
+        },
+        "excludes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/terrain"
+          },
+          "uniqueItems": true,
+          "description": "Hard limit: never in a cell with any of these classes."
+        },
+        "temperature_c": {
+          "$ref": "#/$defs/trapezoid",
+          "description": "Mean yearly temperature in °C: [min, best from, best to, max]."
+        },
+        "rainfall": {
+          "$ref": "#/$defs/trapezoid",
+          "description": "Rainfall index of the world map, 0 (desert) to 1 (rainforest): [min, best from, best to, max]."
+        },
+        "irrigation": {
+          "type": "boolean",
+          "default": false,
+          "description": "Cultivated: on a river or floodplain, a tech level with irrigation can grow it even where rain is too low."
+        },
+        "elevation_m": {
+          "$ref": "#/$defs/range",
+          "description": "Hard limit: altitude range in metres."
+        },
+        "max_slope": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Hard limit: steepest ground, in degrees."
+        },
+        "latitude": {
+          "$ref": "#/$defs/range",
+          "description": "Hard limit: absolute latitude range in degrees (0 = equator, 90 = poles)."
+        },
+        "only_in": {
+          "$ref": "#/$defs/area_filter",
+          "description": "Hard limit: only inside these nations, continents or map regions."
+        },
+        "not_in": {
+          "$ref": "#/$defs/area_filter",
+          "description": "Hard limit: never inside these nations, continents or map regions."
+        }
+      }
+    },
+    "effect": {
+      "type": "object",
+      "required": [
+        "kind",
+        "text"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "enum": [
+            "military",
+            "economic",
+            "magical",
+            "other"
+          ]
+        },
+        "text": {
+          "type": "string",
+          "description": "What controlling it gives, e.g. 'war beasts for heavy cavalry'. Markdown allowed."
+        }
+      }
+    },
+    "trapezoid": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      },
+      "minItems": 4,
+      "maxItems": 4,
+      "description": "[min, best from, best to, max]: suitability is 1 between the two middle values, falls linearly to 0 at min and max, and is 0 outside."
+    }
+  },
+  "properties": {
+    "id": {
+      "$ref": "common.schema.json#/$defs/id"
+    },
+    "name": {
+      "type": "string"
+    },
+    "setting": {
+      "type": "string",
+      "description": "Optional, informative: the setting this entry was written for. Where the file lives decides which settings use it."
+    },
+    "kind": {
+      "enum": [
+        "land",
+        "cultivated",
+        "deposit"
+      ],
+      "description": "land: how much of a cell can be farmed, grazed, logged or fished (feeds people). cultivated: a domesticated crop or animal grown on that land in proportion to how well it does there. deposit: point sites drawn at random where it occurs (mines, quarries, wild groves, wild herds)."
+    },
+    "source": {
+      "enum": [
+        "mineral",
+        "plant",
+        "animal",
+        "land"
+      ],
+      "description": "What it is."
+    },
+    "category": {
+      "enum": [
+        "food",
+        "material",
+        "metal",
+        "precious",
+        "fuel",
+        "luxury",
+        "magical",
+        "special"
+      ],
+      "description": "special: a rare plant, mineral or animal that gives a military or economic advantage (see effects)."
+    },
+    "land_use": {
+      "enum": [
+        "arable",
+        "pasture",
+        "forage",
+        "forest",
+        "fish"
+      ],
+      "description": "For land resources: which density of the tech level turns it into people per km². For cultivated resources: which land it grows on (arable for crops and orchards, pasture for herds)."
+    },
+    "summary": {
+      "$ref": "common.schema.json#/$defs/summary"
+    },
+    "description": {
+      "type": "string",
+      "description": "What it is and how it is used. Markdown allowed."
+    },
+    "occurrence": {
+      "$ref": "#/$defs/occurrence"
+    },
+    "staple": {
+      "type": "boolean",
+      "default": false,
+      "description": "Cultivated: a food that feeds people on its own (grain, rice, potatoes, cattle). Staples are grown first, up to what the cell needs; the rest of the land goes to the others."
+    },
+    "max_share": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 1,
+      "default": 1,
+      "description": "Cultivated: the largest share of a cell's arable or pasture land it can take (vineyards, olive groves and dye plants never cover everything)."
+    },
+    "priority": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "default": 1,
+      "description": "Cultivated: relative weight in the crop mix where several species grow equally well (higher = preferred; e.g. a cash crop prized by the culture)."
+    },
+    "known_by": {
+      "type": "array",
+      "items": {
+        "$ref": "common.schema.json#/$defs/id"
+      },
+      "uniqueItems": true,
+      "description": "Cultivated: species or nations that farm or breed it. Empty or missing: every culture whose tech level is high enough."
+    },
+    "frequency": {
+      "type": "number",
+      "minimum": 0,
+      "description": "Deposits: expected sites per 10,000 km² where the occurrence score is 1."
+    },
+    "hidden_chance": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1,
+      "default": 0,
+      "description": "Deposits: share of sites generated as unknown (for the GM and adventure hooks; not worked)."
+    },
+    "workers": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Deposits: people an average site employs."
+    },
+    "yields": {
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[a-z][a-z0-9_]*$"
+      },
+      "additionalProperties": {
+        "type": "number",
+        "minimum": 0
+      },
+      "description": "Good id → units per year: per average site for deposits, per km² of fully used land for land resources, per km² of land given to it for cultivated resources."
+    },
+    "requires_tech": {
+      "type": "string",
+      "description": "Lowest tech level that can use it: primitive, ancient, medieval, industrial."
+    },
+    "effects": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/effect"
+      },
+      "description": "Advantages for whoever controls it, beyond its trade value."
+    },
+    "related": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Ids of related entries."
+    },
+    "gm_notes": {
+      "type": "string",
+      "description": "Secrets and notes for the GM only; never read aloud to players. Markdown allowed."
+    },
+    "tags": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  }
+}

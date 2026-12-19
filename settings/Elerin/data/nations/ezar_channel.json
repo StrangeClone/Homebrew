@@ -1,0 +1,15 @@
+{
+  "id": "ezar_channel",
+  "name": "Ezar Channel",
+  "kind": "sea",
+  "map_regions": [
+    309,
+    365,
+    425,
+    541,
+    567,
+    671,
+    1676
+  ],
+  "summary": "Warm sea between Ezar and Rofir"
+}
